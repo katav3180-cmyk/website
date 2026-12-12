@@ -839,6 +839,7 @@ body.note-page {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -4210,4 +4211,248 @@ body.dark-theme .cell.cell-selected {
   background: #eef2ff;
   border-color: var(--accent);
   color: var(--accent);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   ФІКС ВЕРСТКИ СЛОТІВ (ДЕСКТОП) ТА КОМПАКТНИЙ МОБІЛЬНИЙ ВИГЛЯД
+═══════════════════════════════════════════════════════════ */
+
+/* Десктоп: однакова висота вільних і зайнятих слотів (без перекриття сусідніх рядків) */
+.cell {
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.slots {
+  gap: 4px;
+}
+
+.slots button {
+  height: 30px;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.slot-booked {
+  flex-direction: row !important;
+  align-items: center;
+  justify-content: center;
+  gap: 5px !important;
+  height: 30px !important;
+  padding: 0 4px !important;
+  box-sizing: border-box;
+}
+
+.slot-booked .slot-lock {
+  width: 16px !important;
+  height: 16px !important;
+  flex-shrink: 0;
+}
+
+.slot-booked .slot-lock svg {
+  width: 10px;
+  height: 10px;
+}
+
+.slot-booked .slot-num {
+  font-size: 12px !important;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Мобільна адаптація note.html: 100dvh, компактні картки, захист від випадкового свайпу */
+@media (max-width: 768px) {
+  body.note-page {
+    height: 100dvh;
+  }
+
+  body.note-page .home-header {
+    flex-shrink: 0;
+  }
+
+  body.note-page .home-nav {
+    height: 52px;
+    padding: 0 10px;
+  }
+
+  body.note-page .wrapper {
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body.note-page .wrapper.lock-x {
+    overflow-x: hidden !important;
+  }
+
+  .mob-month {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    height: 100%;
+    flex-shrink: 0;
+  }
+
+  .mob-col {
+    width: 100vw;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    padding-bottom: 16px;
+    box-sizing: border-box;
+  }
+
+  .mob-col.lock-y {
+    overflow-y: hidden !important;
+  }
+
+  .mob-month-sep {
+    height: 100%;
+    width: 44px;
+    scroll-snap-align: none;
+  }
+
+  .mob-day-head {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    padding: 6px 8px;
+    gap: 8px;
+    justify-content: space-between;
+  }
+
+  .mob-day-nav-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-size: 20px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    font-family: inherit;
+  }
+
+  .mob-day-nav-btn:active {
+    background: rgba(255, 255, 255, 0.28);
+  }
+
+  .mob-day-center {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.12);
+    border: none;
+    border-radius: 9px;
+    padding: 6px 10px;
+    color: #fff;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .mob-day-name {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .mob-day-date {
+    font-size: 14px;
+    font-weight: 600;
+    opacity: 0.92;
+  }
+
+  .mob-room-card {
+    padding: 10px 12px;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mob-room-name {
+    font-size: 16px;
+    font-weight: 800;
+  }
+
+  .mob-room-card .sw-btn {
+    padding: 4px 10px;
+    font-size: 12px;
+    border-radius: 7px;
+  }
+
+  .mob-pairs-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .mob-pair-btn,
+  .mob-pair-booked {
+    min-height: 44px;
+    height: 44px;
+    padding: 2px 4px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 700;
+    box-sizing: border-box;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .mob-pair-booked {
+    gap: 2px;
+  }
+
+  .mob-slot-lock {
+    font-size: 11px;
+    gap: 3px;
+    line-height: 1.1;
+  }
+
+  .mob-slot-lock svg {
+    width: 11px;
+    height: 11px;
+    padding: 1px;
+  }
+
+  .mob-slot-teacher {
+    font-size: 10px;
+    line-height: 1.1;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .note-footer {
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .confirm-booking-btn {
+    padding: 11px 16px;
+    font-size: 14px;
+    min-height: 42px;
+  }
 }
