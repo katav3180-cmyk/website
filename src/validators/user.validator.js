@@ -5,7 +5,7 @@ const listUsersQuerySchema = createListQuerySchema({
   allowedSortFields: ["fullName", "email", "role", "createdAt"],
   defaultSort: "-createdAt",
   extraFilters: {
-    role: z.enum(["user", "admin"]).optional(),
+    role: z.enum(["pending", "teacher", "admin"]).optional(),
     search: z.string().trim().max(100).optional(),
   },
 });
@@ -13,7 +13,7 @@ const listUsersQuerySchema = createListQuerySchema({
 const patchUserBodySchema = z
   .object({
     fullName: z.string().trim().min(2).max(120).optional(),
-    role: z.enum(["user", "admin"]).optional(),
+    role: z.enum(["pending", "teacher", "admin"]).optional(),
   })
   .strict()
   .refine(

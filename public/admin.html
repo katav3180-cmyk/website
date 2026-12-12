@@ -224,10 +224,15 @@
                             <td>${escapeHtml(u.fullName)}</td>
                             <td>${escapeHtml(u.email)}</td>
                             <td onclick="event.stopPropagation()">
-                                <select onchange="updateUserRole('${safeId}', this.value)" class="badge badge-${u.role === "admin" ? "admin" : "teacher"}" style="border:none; cursor:pointer; outline:none;" ${isSelf ? "disabled title='Неможливо змінити власну роль'" : ""}>
-                                    <option value="user" ${u.role === "user" ? "selected" : ""}>Користувач (user)</option>
-                                    <option value="admin" ${u.role === "admin" ? "selected" : ""}>Адмін (admin)</option>
-                                </select>
+                                ${
+                                    u.role === "pending"
+                                        ? `<button onclick="approveUser('${safeId}')" class="badge badge-pending" style="border:none; cursor:pointer; outline:none; padding: 5px 12px; border-radius: 99px; font-size: 12px; font-weight: 600;">Схвалити → Викладач</button>`
+                                        : `<select onchange="updateUserRole('${safeId}', this.value)" class="badge badge-${escapeHtml(u.role)}" style="border:none; cursor:pointer; outline:none;" ${isSelf ? "disabled title='Неможливо змінити власну роль'" : ""}>
+                                            <option value="teacher" ${u.role === "teacher" ? "selected" : ""}>Викладач</option>
+                                            <option value="admin" ${u.role === "admin" ? "selected" : ""}>Адмін</option>
+                                            <option value="pending" ${u.role === "pending" ? "selected" : ""}>Очікування</option>
+                                          </select>`
+                                }
                             </td>
                             <td onclick="event.stopPropagation()">
                                 ${
@@ -250,6 +255,18 @@
         window.toggleDetails = (id) => {
             const el = document.getElementById(`details-${id}`);
             if (el) el.style.display = el.style.display === "none" ? "table-row" : "none";
+        };
+
+        window.approveUser = async (id) => {
+            try {
+                await apiFetch(`/api/users/${encodeURIComponent(id)}`, {
+                    method: "PATCH",
+                    body: { role: "teacher" },
+                });
+                loadUsers();
+            } catch (e) {
+                alert(e.message);
+            }
         };
 
         window.updateUserRole = async (id, role) => {

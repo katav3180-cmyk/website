@@ -16,14 +16,14 @@ router.use(authenticate);
 
 router.get(
   "/",
-  authorize("user", "admin"),
+  authorize("teacher", "admin"),
   validate({ query: listSoftwareQuerySchema }),
   softwareController.listSoftware
 );
 
 router.get(
   "/:id",
-  authorize("user", "admin"),
+  authorize("teacher", "admin"),
   validate({ params: idParamSchema }),
   softwareController.getSoftwareById
 );

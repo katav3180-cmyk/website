@@ -127,6 +127,7 @@
 <script type="module">
 import {
   getSession,
+  syncSessionProfile,
   apiFetch,
   initTheme,
   renderAuthHeader,
@@ -151,8 +152,12 @@ function refreshHeader() {
 }
 
 bindAuthModal({
-  onSuccess: () => {
+  onSuccess: ({ user }) => {
     refreshHeader();
+    if (user.role === "pending") {
+      window.location.href = "auth.html";
+      return;
+    }
     loadRooms();
   },
 });
@@ -188,9 +193,15 @@ function openRoomDetails(roomNum) {
 }
 
 async function loadRooms() {
-  const session = getSession();
+  const session = await syncSessionProfile();
+  refreshHeader();
   const grid = document.getElementById("roomsGrid");
   if (!session) return;
+  if (session.role === "pending") {
+    grid.innerHTML =
+      '<div class="room-card-new" style="grid-column:1/-1;text-align:center;"><p style="color:var(--text-muted);margin-bottom:12px;">Ваш акаунт очікує підтвердження адміністратором для отримання ролі викладача.</p><a href="auth.html" class="login-submit-btn" style="width:auto;padding:10px 24px;text-decoration:none;display:inline-block;">Перевірити статус</a></div>';
+    return;
+  }
 
   try {
     const res = await apiFetch("/api/auditories?limit=100&sort=roomNumber");

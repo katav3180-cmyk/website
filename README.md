@@ -33,14 +33,15 @@
 ## Ресурси, ролі та формат відповідей
 
 ### Пов'язані ресурси (MongoDB)
-- **Users** (`users`): `fullName`, `email` (unique), `passwordHash` (bcrypt, приховано), `role` (`user` | `admin`).
+- **Users** (`users`): `fullName`, `email` (unique), `passwordHash` (bcrypt, приховано), `role` (`pending` | `teacher` | `admin`).
 - **Software** (`software`): `name`, `version` (unique пара), `category`, `description`, `createdBy` → `User`.
 - **Auditories** (`auditories`): `roomNumber` (unique), `name`, `specialization`, `responsiblePerson`, `capacity`, `softwareIds[]` → `Software`.
 - **Records** (`records`): `date` (`YYYY-MM-DD`), `pairNumber` (`1..4`), `auditoryId` → `Auditory`, `userId` → `User` (завжди з JWT), `notes`; унікальний індекс `(date, pairNumber, auditoryId)` виключає подвійне бронювання.
 
 ### Ролі та права доступу
-- **`user`** (створюється завжди при `POST /api/auth/register`): перегляд `software`/`auditories`, повний CRUD **лише над власними** `records`, перегляд розкладу `/api/records/schedule`, редагування власного профілю `/api/auth/me`.
-- **`admin`** (створюється лише через `npm run seed:admin`): керування `/api/users`, повний CRUD над `software`, `auditories` та будь-якими `records`.
+- **`pending`** (створюється завжди при `POST /api/auth/register`): очікує підтвердження адміністратором; доступний лише власний профіль `/api/auth/me` (доступ до бронювань/аудиторій/ПЗ повертає `403`).
+- **`teacher`** (призначається адміністратором після схвалення заявки через `PATCH /api/users/:id`): перегляд `software`/`auditories`, перегляд розкладу `/api/records/schedule`, повний CRUD **лише над власними** `records` (спроба передати `targetUserId` або змінити чужий запис → `403`).
+- **`admin`** (створюється лише через `npm run seed:admin`): підтвердження `pending` → `teacher`, керування `/api/users`, повний CRUD над `software`, `auditories` та будь-якими `records`, а також можливість бронювати аудиторію від імені будь-якого підтвердженого користувача (`targetUserId`).
 
 ### Єдиний формат відповідей та статуси
 - Успіх (об'єкт): `{ "data": { ... } }` (`200`, `201`)
@@ -107,12 +108,12 @@ npm start
 ## Тестування в Postman (Local і Production)
 
 У папці `postman/` знаходяться готові файли:
-- `postman/KEFK_API.postman_collection.json` — **55 автотестів у 6 групах**:
+- `postman/KEFK_API.postman_collection.json` — **61 автотест у 6 групах**:
   1. Службові запити (`/health`, `/docs/openapi.json`, `404`, битий JSON `400`, перевищення ліміту `413`);
-  2. Автентифікація (вхід адміна, реєстрація `user`, дубль `409`, однакова помилка `401`, `/me`);
-  3. Основні сценарії CRUD (`software`, `auditories`, `records`, пагінація, фільтри, сортування, конфлікти `409`);
+  2. Автентифікація (вхід адміна, реєстрація `pending`, перевірка блокування `pending` `403`, схвалення адміном у `teacher`, дубль `409`, однакова помилка `401`, `/me`);
+  3. Основні сценарії CRUD (`software`, `auditories`, `records` від себе і від адміна за `targetUserId`, пагінація, фільтри, сортування, конфлікти `409`);
   4. Валідація (по 3+ некоректні запити на кожен ресурс → `400`);
-  5. Права доступу та власник (`401`, `403` на адмін-роути і чужі записи, `400` на самовидалення);
+  5. Права доступу та власник (`401`, `403` на адмін-роути, `targetUserId` від викладача і чужі записи, `400` на самовидалення);
   6. Автоматичне прибирання всіх створених тестових даних (`204` і перевірка `404`).
 - `postman/Local.postman_environment.json`
 - `postman/Production.postman_environment.json`

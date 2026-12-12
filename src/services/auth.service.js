@@ -37,12 +37,12 @@ async function register({ fullName, email, password }) {
 
   const passwordHash = await bcrypt.hash(password, env.bcryptRounds);
 
-  // Реєстрація ЗАВЖДИ створює роль "user"
+  // Реєстрація ЗАВЖДИ створює роль "pending" (очікування підтвердження адміном)
   const user = await userRepository.create({
     fullName,
     email,
     passwordHash,
-    role: "user",
+    role: "pending",
   });
 
   const token = signToken(user);

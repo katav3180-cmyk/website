@@ -13,7 +13,7 @@ const {
 
 const router = Router();
 
-router.use(authenticate, authorize("user", "admin"));
+router.use(authenticate, authorize("teacher", "admin"));
 
 router.get(
   "/schedule",

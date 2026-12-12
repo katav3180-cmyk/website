@@ -141,6 +141,26 @@ export function logoutUser() {
   clearSession();
 }
 
+export async function syncSessionProfile() {
+  const session = getSession();
+  if (!session?.token) return null;
+  try {
+    const { data: user } = await apiFetch("/api/auth/me");
+    if (!user) return session;
+    const updated = {
+      ...session,
+      id: user.id,
+      email: user.email,
+      name: user.fullName,
+      role: user.role,
+    };
+    setSession(updated);
+    return updated;
+  } catch {
+    return getSession();
+  }
+}
+
 // --- ТЕМА ---
 export function applyTheme(dark) {
   document.body.classList.toggle("dark-theme", dark);
@@ -198,6 +218,10 @@ export function renderAuthHeader({
       </svg>`;
     btn.title = displayName;
 
+    const canUseBookings =
+      showMyBookings &&
+      (session.role === "teacher" || session.role === "admin");
+
     const drop = document.createElement("div");
     drop.id = "userDropdown";
     drop.className = "user-dropdown";
@@ -206,6 +230,13 @@ export function renderAuthHeader({
         <div class="user-dropdown-name">${escapeHtml(displayName)}</div>
         <div class="user-dropdown-login">${escapeHtml(session.email || "")}</div>
       </div>
+      ${
+        session.role === "pending"
+          ? `<a href="auth.html" class="user-dropdown-item">
+              ⏳ Очікує підтвердження
+            </a>`
+          : ""
+      }
       ${
         showThemeItem
           ? `<button class="user-dropdown-item home-theme-menu-item" id="dropTheme">
@@ -231,7 +262,7 @@ export function renderAuthHeader({
           : ""
       }
       ${
-        showMyBookings
+        canUseBookings
           ? `<button class="user-dropdown-item" id="dropMyBookings">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
               Мої записи

@@ -99,7 +99,7 @@ const openApiSpec = {
           id: { type: "string", example: "675a1c2e9f1b2c3d4e5f6a7b" },
           fullName: { type: "string", example: "Іваненко Олександр Петрович" },
           email: { type: "string", format: "email", example: "ivanenko@kadet.ukr.education" },
-          role: { type: "string", enum: ["user", "admin"], example: "user" },
+          role: { type: "string", enum: ["pending", "teacher", "admin"], example: "teacher" },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
         },
@@ -135,7 +135,7 @@ const openApiSpec = {
         additionalProperties: false,
         properties: {
           fullName: { type: "string", minLength: 2, maxLength: 120 },
-          role: { type: "string", enum: ["user", "admin"] },
+          role: { type: "string", enum: ["pending", "teacher", "admin"] },
         },
       },
       Software: {
@@ -295,6 +295,11 @@ const openApiSpec = {
           pairNumber: { type: "integer", minimum: 1, maximum: 4, example: 2 },
           auditoryId: { type: "string", example: "675a1c2e9f1b2c3d4e5f6a7d" },
           notes: { type: "string", maxLength: 300, example: "Лабораторна робота" },
+          targetUserId: {
+            type: "string",
+            description: "Опціонально (лише для admin): ID підтвердженого користувача, на якого створюється бронювання. Для teacher повертає 403.",
+            example: "675a1c2e9f1b2c3d4e5f6a7b",
+          },
         },
       },
       RecordReplaceInput: {
@@ -306,6 +311,7 @@ const openApiSpec = {
           pairNumber: { type: "integer", minimum: 1, maximum: 4, example: 3 },
           auditoryId: { type: "string", example: "675a1c2e9f1b2c3d4e5f6a7d" },
           notes: { type: "string", maxLength: 300, example: "Перенесено на середу" },
+          targetUserId: { type: "string", description: "Опціонально (лише для admin): перепризначити власника запису" },
         },
       },
       RecordPatchInput: {
@@ -316,6 +322,7 @@ const openApiSpec = {
           pairNumber: { type: "integer", minimum: 1, maximum: 4 },
           auditoryId: { type: "string" },
           notes: { type: "string", maxLength: 300 },
+          targetUserId: { type: "string", description: "Опціонально (лише для admin): перепризначити власника запису" },
         },
       },
       ScheduleSlot: {
@@ -383,7 +390,7 @@ const openApiSpec = {
     "/api/auth/register": {
       post: {
         tags: ["Auth"],
-        summary: "Реєстрація нового користувача (завжди роль user)",
+        summary: "Реєстрація нового користувача (створює роль pending до схвалення адміном)",
         requestBody: {
           required: true,
           content: {
@@ -514,7 +521,7 @@ const openApiSpec = {
             schema: { type: "string", default: "-createdAt", example: "fullName" },
             description: "Дозволені поля: fullName, email, role, createdAt (з опціональним '-')",
           },
-          { name: "role", in: "query", schema: { type: "string", enum: ["user", "admin"] } },
+          { name: "role", in: "query", schema: { type: "string", enum: ["pending", "teacher", "admin"] } },
           { name: "search", in: "query", schema: { type: "string" } },
         ],
         responses: {
@@ -985,7 +992,7 @@ const openApiSpec = {
     "/api/records": {
       get: {
         tags: ["Records"],
-        summary: "Список бронювань (user бачить лише свої, admin — усі)",
+        summary: "Список бронювань (teacher бачить лише свої, admin — усі)",
         security: [{ bearerAuth: [] }],
         parameters: [
           { $ref: "#/components/parameters/PageParam" },
@@ -1024,7 +1031,7 @@ const openApiSpec = {
       },
       post: {
         tags: ["Records"],
-        summary: "Створити бронювання (власник береться з JWT)",
+        summary: "Створити бронювання (teacher — лише за себе з JWT; admin — за себе або за targetUserId)",
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
@@ -1048,6 +1055,7 @@ const openApiSpec = {
           },
           400: { $ref: "#/components/responses/BadRequest" },
           401: { $ref: "#/components/responses/Unauthorized" },
+          403: { $ref: "#/components/responses/Forbidden" },
           404: { $ref: "#/components/responses/NotFound" },
           409: { $ref: "#/components/responses/Conflict" },
           413: { $ref: "#/components/responses/PayloadTooLarge" },

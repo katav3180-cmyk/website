@@ -7,36 +7,63 @@
     <link rel="stylesheet" href="one.css">
 </head>
 <body class="home-page" style="display: flex; align-items: center; justify-content: center; min-height: 100dvh; padding: 16px;">
-    <div class="login-modal" style="max-width: 420px; width: 100%; position: relative;">
-        <h2 id="pageTitle">Вхід до системи</h2>
-        <p class="login-hint" id="pageHint">Введіть email та пароль вашого облікового запису.</p>
+    <div class="login-modal" style="max-width: 440px; width: 100%; position: relative;">
+        <div id="authFormBlock">
+            <h2 id="pageTitle">Вхід до системи</h2>
+            <p class="login-hint" id="pageHint">Введіть email та пароль вашого облікового запису.</p>
 
-        <div class="login-field" id="nameWrap" style="display:none; margin-top: 14px;">
-            <input type="text" id="fullName" placeholder="ПІБ (наприклад, Петренко Юлія)" autocomplete="name">
+            <div class="login-field" id="nameWrap" style="display:none; margin-top: 14px;">
+                <input type="text" id="fullName" placeholder="ПІБ (наприклад, Петренко Юлія)" autocomplete="name">
+            </div>
+            <div class="login-field" style="margin-top: 12px;">
+                <input type="email" id="email" placeholder="Email" autocomplete="email">
+            </div>
+            <div class="login-field" style="margin-top: 12px;">
+                <input type="password" id="password" placeholder="Пароль (мін. 8 символів)" autocomplete="current-password">
+            </div>
+
+            <p id="authError" class="login-error-msg" style="display:none; margin-top: 12px;"></p>
+
+            <button id="submitBtn" class="login-submit-btn" style="margin-top: 16px;">Увійти</button>
+
+            <div style="text-align: center; margin-top: 14px; display: flex; flex-direction: column; gap: 8px;">
+                <a href="#" id="toggleMode" style="color: var(--accent); font-size: 14px; font-weight: 600; text-decoration: none;">Немає акаунту? Зареєструватися</a>
+                <a href="zero.html" style="color: var(--text-muted); font-size: 13px; text-decoration: none;">← На головну</a>
+            </div>
         </div>
-        <div class="login-field" style="margin-top: 12px;">
-            <input type="email" id="email" placeholder="Email" autocomplete="email">
-        </div>
-        <div class="login-field" style="margin-top: 12px;">
-            <input type="password" id="password" placeholder="Пароль (мін. 8 символів)" autocomplete="current-password">
-        </div>
 
-        <p id="authError" class="login-error-msg" style="display:none; margin-top: 12px;"></p>
-
-        <button id="submitBtn" class="login-submit-btn" style="margin-top: 16px;">Увійти</button>
-
-        <div style="text-align: center; margin-top: 14px; display: flex; flex-direction: column; gap: 8px;">
-            <a href="#" id="toggleMode" style="color: var(--accent); font-size: 14px; font-weight: 600; text-decoration: none;">Немає акаунту? Зареєструватися</a>
-            <a href="zero.html" style="color: var(--text-muted); font-size: 13px; text-decoration: none;">← На головну</a>
+        <div id="pendingBlock" style="display:none; text-align: center;">
+            <h2>Заявка на розгляді</h2>
+            <p class="login-hint" style="margin: 12px 0 18px;">
+                Ваш акаунт <strong id="pendingEmail"></strong> зареєстровано зі статусом
+                <span class="badge badge-pending" style="display:inline-block; margin-top: 6px;">Очікування схвалення</span>
+            </p>
+            <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 20px;">
+                Після підтвердження адміністратором ви отримаєте роль <b>Викладач</b> і зможете бронювати аудиторії.
+            </p>
+            <button id="refreshStatusBtn" class="login-submit-btn">Перевірити статус</button>
+            <div style="margin-top: 14px; display: flex; justify-content: center; gap: 16px;">
+                <a href="zero.html" style="color: var(--accent); font-size: 13px; font-weight: 600; text-decoration: none;">На головну</a>
+                <a href="#" id="logoutPendingBtn" style="color: #ef4444; font-size: 13px; font-weight: 600; text-decoration: none;">Вийти</a>
+            </div>
         </div>
     </div>
 
     <script type="module">
-        import { initTheme, loginWithPassword, registerWithPassword } from "./app-common.js";
+        import {
+            initTheme,
+            getSession,
+            syncSessionProfile,
+            loginWithPassword,
+            registerWithPassword,
+            logoutUser,
+        } from "./app-common.js";
 
         initTheme();
 
         let mode = "login";
+        const formBlock = document.getElementById("authFormBlock");
+        const pendingBlock = document.getElementById("pendingBlock");
         const titleEl = document.getElementById("pageTitle");
         const hintEl = document.getElementById("pageHint");
         const nameWrap = document.getElementById("nameWrap");
@@ -47,12 +74,24 @@
         const toggleBtn = document.getElementById("toggleMode");
         const errEl = document.getElementById("authError");
 
+        function redirectOrShowPending(user) {
+            if (user.role === "admin") {
+                window.location.href = "admin.html";
+            } else if (user.role === "teacher") {
+                window.location.href = "note.html";
+            } else {
+                formBlock.style.display = "none";
+                pendingBlock.style.display = "block";
+                document.getElementById("pendingEmail").textContent = user.email || "";
+            }
+        }
+
         function setMode(next) {
             mode = next;
             errEl.style.display = "none";
             if (mode === "register") {
                 titleEl.textContent = "Реєстрація";
-                hintEl.textContent = "Новий акаунт автоматично отримує роль user.";
+                hintEl.textContent = "Після реєстрації адміністратор підтвердить вашу роль викладача.";
                 nameWrap.style.display = "flex";
                 submitBtn.textContent = "Зареєструватися";
                 toggleBtn.textContent = "Вже маєте акаунт? Увійти";
@@ -78,7 +117,7 @@
                         ? await registerWithPassword(nameInput.value.trim(), emailInput.value.trim(), passInput.value)
                         : await loginWithPassword(emailInput.value.trim(), passInput.value);
 
-                window.location.href = user.role === "admin" ? "admin.html" : "note.html";
+                redirectOrShowPending(user);
             } catch (e) {
                 errEl.textContent = e.message;
                 errEl.style.display = "block";
@@ -87,6 +126,35 @@
 
         submitBtn.onclick = handleSubmit;
         passInput.onkeydown = (e) => { if (e.key === "Enter") handleSubmit(); };
+
+        document.getElementById("refreshStatusBtn").onclick = async () => {
+            const updated = await syncSessionProfile();
+            if (!updated) {
+                pendingBlock.style.display = "none";
+                formBlock.style.display = "block";
+                return;
+            }
+            if (updated.role === "pending") {
+                alert("Заявка ще очікує підтвердження адміністратором.");
+            } else {
+                redirectOrShowPending(updated);
+            }
+        };
+
+        document.getElementById("logoutPendingBtn").onclick = (e) => {
+            e.preventDefault();
+            logoutUser();
+            pendingBlock.style.display = "none";
+            formBlock.style.display = "block";
+        };
+
+        // Якщо користувач уже авторизований як pending — одразу показуємо статус (і перевіряємо актуальну роль)
+        const existing = getSession();
+        if (existing && existing.role === "pending") {
+            syncSessionProfile().then((u) => {
+                if (u) redirectOrShowPending(u);
+            });
+        }
     </script>
 </body>
 </html>

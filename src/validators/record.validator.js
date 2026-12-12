@@ -36,6 +36,7 @@ const createRecordBodySchema = z
       .max(4, "Номер пари має бути від 1 до 4"),
     auditoryId: objectIdSchema,
     notes: z.string().trim().max(300).default(""),
+    targetUserId: objectIdSchema.optional(),
   })
   .strict();
 
@@ -45,6 +46,7 @@ const replaceRecordBodySchema = z
     pairNumber: z.coerce.number().int().min(1).max(4),
     auditoryId: objectIdSchema,
     notes: z.string().trim().max(300),
+    targetUserId: objectIdSchema.optional(),
   })
   .strict();
 
@@ -54,6 +56,7 @@ const patchRecordBodySchema = z
     pairNumber: z.coerce.number().int().min(1).max(4).optional(),
     auditoryId: objectIdSchema.optional(),
     notes: z.string().trim().max(300).optional(),
+    targetUserId: objectIdSchema.optional(),
   })
   .strict()
   .refine(

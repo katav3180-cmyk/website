@@ -1,6 +1,7 @@
 const AppError = require("../errors/AppError");
 const recordRepository = require("../repositories/record.repository");
 const auditoryRepository = require("../repositories/auditory.repository");
+const userRepository = require("../repositories/user.repository");
 const { parseSort, buildMeta } = require("../validators/common.validator");
 
 function serializeRecord(doc) {
@@ -143,17 +144,47 @@ async function getRecordById(id, actor) {
   return serializeRecord(populated);
 }
 
+async function resolveRecordOwnerId(targetUserId, actor) {
+  // За замовчуванням власник ЗАВЖДИ береться з JWT-токена
+  if (!targetUserId) {
+    return actor.id;
+  }
+
+  if (actor.role !== "admin") {
+    throw new AppError(
+      403,
+      "Лише адміністратор може бронювати аудиторію від імені іншого користувача"
+    );
+  }
+
+  const targetUser = await userRepository.findById(targetUserId);
+  if (!targetUser) {
+    throw new AppError(404, "Вказаного користувача не знайдено", [
+      { field: "body.targetUserId", message: "Користувача не існує" },
+    ]);
+  }
+  if (targetUser.role === "pending") {
+    throw new AppError(
+      400,
+      "Неможливо створити бронювання для непідтвердженого користувача (pending)",
+      [{ field: "body.targetUserId", message: "Користувач ще не підтверджений" }]
+    );
+  }
+
+  return String(targetUser._id);
+}
+
 async function createRecord(body, actor) {
   await ensureAuditoryExists(body.auditoryId);
+  const ownerId = await resolveRecordOwnerId(body.targetUserId, actor);
 
   try {
-    // Власник (userId) ЗАВЖДИ береться з JWT-токена
     const created = await recordRepository.create({
       date: body.date,
       pairNumber: body.pairNumber,
       auditoryId: body.auditoryId,
       notes: body.notes || "",
-      userId: actor.id,
+      userId: ownerId,
     });
     return serializeRecord(created);
   } catch (err) {
@@ -175,13 +206,18 @@ async function replaceRecord(id, body, actor) {
   assertOwnership(raw, actor);
   await ensureAuditoryExists(body.auditoryId);
 
+  const updatePayload = {
+    date: body.date,
+    pairNumber: body.pairNumber,
+    auditoryId: body.auditoryId,
+    notes: body.notes,
+  };
+  if (body.targetUserId !== undefined) {
+    updatePayload.userId = await resolveRecordOwnerId(body.targetUserId, actor);
+  }
+
   try {
-    const updated = await recordRepository.updateById(id, {
-      date: body.date,
-      pairNumber: body.pairNumber,
-      auditoryId: body.auditoryId,
-      notes: body.notes,
-    });
+    const updated = await recordRepository.updateById(id, updatePayload);
     return serializeRecord(updated);
   } catch (err) {
     if (err.code === 11000) {
@@ -201,12 +237,18 @@ async function updateRecord(id, body, actor) {
   }
   assertOwnership(raw, actor);
 
+  const updatePayload = { ...body };
+  delete updatePayload.targetUserId;
+
   if (body.auditoryId) {
     await ensureAuditoryExists(body.auditoryId);
   }
+  if (body.targetUserId !== undefined) {
+    updatePayload.userId = await resolveRecordOwnerId(body.targetUserId, actor);
+  }
 
   try {
-    const updated = await recordRepository.updateById(id, body);
+    const updated = await recordRepository.updateById(id, updatePayload);
     return serializeRecord(updated);
   } catch (err) {
     if (err.code === 11000) {

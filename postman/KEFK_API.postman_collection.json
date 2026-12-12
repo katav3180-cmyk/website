@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "kefk-booking-api-v2-collection",
     "name": "KEFK Booking REST API — Automated Test Suite",
-    "description": "Повна колекція автотестів для Local і Production середовищ. Кожен запуск генерує унікальний runId і прибирає за собою всі створені тестові дані.",
+    "description": "Повна колекція автотестів (pending -> teacher approval, admin booking delegation, ownership, validation, cleanup) для Local і Production середовищ.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -56,8 +56,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "const j = pm.response.json();",
-                  "pm.test('OpenAPI 3.0.3', () => pm.expect(j.openapi).to.eql('3.0.3'));"
+                  "pm.test('OpenAPI 3.0.3', () => pm.expect(pm.response.json().openapi).to.eql('3.0.3'));"
                 ]
               }
             }
@@ -224,7 +223,7 @@
       ]
     },
     {
-      "name": "2. Автентифікація (Register, Login, Profile)",
+      "name": "2. Автентифікація та підтвердження ролі (Register pending -> Admin approve teacher)",
       "item": [
         {
           "name": "POST /api/auth/login (Admin) -> 200",
@@ -278,21 +277,21 @@
           }
         },
         {
-          "name": "POST /api/auth/register (User A) -> 201 role=user",
+          "name": "POST /api/auth/register (User A) -> 201 role=pending",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
-                  "const j = pm.response.json();",
-                  "pm.test('Created as user without passwordHash', () => {",
-                  "  pm.expect(j.data.user.role).to.eql('user');",
+                  "pm.test('Status 201 & role=pending', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.data.user.role).to.eql('pending');",
                   "  pm.expect(j.data.user).to.not.have.property('passwordHash');",
-                  "});",
-                  "pm.environment.set('userAToken', j.data.token);",
-                  "pm.environment.set('userAId', j.data.user.id);"
+                  "  pm.environment.set('userAToken', j.data.token);",
+                  "  pm.environment.set('userAId', j.data.user.id);",
+                  "});"
                 ]
               }
             }
@@ -324,6 +323,46 @@
                   "language": "json"
                 }
               }
+            }
+          }
+        },
+        {
+          "name": "GET /api/records as pending user -> 403 Forbidden",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Pending user blocked with 403', () => pm.response.to.have.status(403));",
+                  "const json = pm.response.json();",
+                  "pm.test('Uniform error format without stack', () => {",
+                  "  pm.expect(json).to.have.property('error');",
+                  "  pm.expect(json.error).to.have.property('message').that.is.a('string');",
+                  "  pm.expect(json.error).to.have.property('details').that.is.an('array');",
+                  "  pm.expect(json.error).to.not.have.property('stack');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "records"
+              ]
             }
           }
         },
@@ -378,7 +417,7 @@
           }
         },
         {
-          "name": "POST /api/auth/register (User B) -> 201",
+          "name": "POST /api/auth/register (User B) -> 201 role=pending",
           "event": [
             {
               "listen": "test",
@@ -387,6 +426,7 @@
                 "exec": [
                   "pm.test('Status 201', () => pm.response.to.have.status(201));",
                   "const j = pm.response.json();",
+                  "pm.expect(j.data.user.role).to.eql('pending');",
                   "pm.environment.set('userBToken', j.data.token);",
                   "pm.environment.set('userBId', j.data.user.id);"
                 ]
@@ -415,6 +455,106 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"fullName\": \"Тестовий Викладач Б\",\n  \"email\": \"userb.{{runId}}@example.com\",\n  \"password\": \"UserPass123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/users/:userAId (Admin approves User A -> teacher) -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 & role=teacher', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data.role).to.eql('teacher');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userAId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userAId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"teacher\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "PATCH /api/users/:userBId (Admin approves User B -> teacher) -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 & role=teacher', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data.role).to.eql('teacher');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/{{userBId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "{{userBId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"teacher\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -482,7 +622,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 401 & identical error message', () => {",
+                  "pm.test('Status 401 & identical message', () => {",
                   "  pm.response.to.have.status(401);",
                   "  pm.expect(pm.response.json().error.message).to.eql(pm.environment.get('wrongPassMsg'));",
                   "});"
@@ -521,15 +661,17 @@
           }
         },
         {
-          "name": "GET /api/auth/me (User A) -> 200",
+          "name": "GET /api/auth/me (User A after approval) -> 200 role=teacher",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Own id matches', () => pm.expect(pm.response.json().data.id).to.eql(pm.environment.get('userAId')));"
+                  "pm.test('Status 200 & teacher role', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().data.role).to.eql('teacher');",
+                  "});"
                 ]
               }
             }
@@ -608,7 +750,7 @@
       ]
     },
     {
-      "name": "3. Основні сценарії (CRUD Software, Auditories, Records + Pagination/Filters)",
+      "name": "3. Основні сценарії (CRUD Software, Auditories, Records + Admin booking for teacher)",
       "item": [
         {
           "name": "POST /api/software (Admin) -> 201",
@@ -619,8 +761,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status 201', () => pm.response.to.have.status(201));",
-                  "const j = pm.response.json();",
-                  "pm.environment.set('softwareId', j.data.id);"
+                  "pm.environment.set('softwareId', pm.response.json().data.id);"
                 ]
               }
             }
@@ -775,7 +916,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 200 & patched', () => {",
+                  "pm.test('Status 200', () => {",
                   "  pm.response.to.have.status(200);",
                   "  pm.expect(pm.response.json().data.description).to.eql('Оновлено через PATCH');",
                   "});"
@@ -1128,7 +1269,7 @@
           }
         },
         {
-          "name": "POST /api/records (User A creates booking) -> 201",
+          "name": "POST /api/records (Teacher A books for self) -> 201",
           "event": [
             {
               "listen": "test",
@@ -1179,7 +1320,58 @@
           }
         },
         {
-          "name": "POST /api/records (Double booking same slot by User B) -> 409",
+          "name": "POST /api/records (Admin books on behalf of Teacher B via targetUserId) -> 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 & owner is Teacher B', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.data.userId).to.eql(pm.environment.get('userBId'));",
+                  "  pm.environment.set('adminRecordId', j.data.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "records"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2026-12-22\",\n  \"pairNumber\": 4,\n  \"auditoryId\": \"{{auditoryId}}\",\n  \"targetUserId\": \"{{userBId}}\",\n  \"notes\": \"Запис від адміна\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "POST /api/records (Double booking same slot by Teacher B) -> 409",
           "event": [
             {
               "listen": "test",
@@ -1232,14 +1424,14 @@
           }
         },
         {
-          "name": "GET /api/records (User A sees only own records) -> 200",
+          "name": "GET /api/records (Teacher A sees only own records) -> 200",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 200 & all belong to User A', () => {",
+                  "pm.test('Status 200 & only Teacher A records', () => {",
                   "  pm.response.to.have.status(200);",
                   "  const j = pm.response.json();",
                   "  pm.expect(j.data).to.be.an('array').with.lengthOf(1);",
@@ -1288,18 +1480,16 @@
           }
         },
         {
-          "name": "GET /api/records/schedule (User B sees occupied slot) -> 200",
+          "name": "GET /api/records/schedule (Teacher B sees both occupied slots) -> 200",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status 200 & slot marked isMine=false', () => {",
+                  "pm.test('Status 200 & 2 slots in schedule', () => {",
                   "  pm.response.to.have.status(200);",
-                  "  const j = pm.response.json();",
-                  "  pm.expect(j.data).to.be.an('array').with.lengthOf(1);",
-                  "  pm.expect(j.data[0].isMine).to.eql(false);",
+                  "  pm.expect(pm.response.json().data).to.be.an('array').with.lengthOf(2);",
                   "});"
                 ]
               }
@@ -1333,7 +1523,7 @@
           }
         },
         {
-          "name": "PATCH /api/records/:id (User A updates notes) -> 200",
+          "name": "PATCH /api/records/:id (Teacher A updates own notes) -> 200",
           "event": [
             {
               "listen": "test",
@@ -1383,7 +1573,7 @@
           }
         },
         {
-          "name": "PUT /api/records/:id (User A replaces pairNumber -> 3) -> 200",
+          "name": "PUT /api/records/:id (Teacher A replaces pairNumber -> 3) -> 200",
           "event": [
             {
               "listen": "test",
@@ -1997,7 +2187,7 @@
           }
         },
         {
-          "name": "[Records #3] Attempting to pass userId in body -> 400",
+          "name": "[Records #3] Attempting to pass raw userId in body -> 400",
           "event": [
             {
               "listen": "test",
@@ -2090,7 +2280,7 @@
           }
         },
         {
-          "name": "GET /api/users as regular user -> 403",
+          "name": "GET /api/users as teacher -> 403",
           "event": [
             {
               "listen": "test",
@@ -2130,7 +2320,7 @@
           }
         },
         {
-          "name": "POST /api/software as regular user -> 403",
+          "name": "POST /api/software as teacher -> 403",
           "event": [
             {
               "listen": "test",
@@ -2183,7 +2373,7 @@
           }
         },
         {
-          "name": "POST /api/auditories as regular user -> 403",
+          "name": "POST /api/auditories as teacher -> 403",
           "event": [
             {
               "listen": "test",
@@ -2236,7 +2426,60 @@
           }
         },
         {
-          "name": "GET foreign record by User B -> 403",
+          "name": "POST /api/records with targetUserId as teacher -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Teacher cannot book for another user (403)', () => pm.response.to.have.status(403));",
+                  "const json = pm.response.json();",
+                  "pm.test('Uniform error format without stack', () => {",
+                  "  pm.expect(json).to.have.property('error');",
+                  "  pm.expect(json.error).to.have.property('message').that.is.a('string');",
+                  "  pm.expect(json.error).to.have.property('details').that.is.an('array');",
+                  "  pm.expect(json.error).to.not.have.property('stack');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userAToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/records",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "records"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2026-12-23\",\n  \"pairNumber\": 1,\n  \"auditoryId\": \"{{auditoryId}}\",\n  \"targetUserId\": \"{{userBId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "GET foreign record by Teacher B -> 403",
           "event": [
             {
               "listen": "test",
@@ -2277,7 +2520,7 @@
           }
         },
         {
-          "name": "PATCH foreign record by User B -> 403",
+          "name": "PATCH foreign record by Teacher B -> 403",
           "event": [
             {
               "listen": "test",
@@ -2331,7 +2574,7 @@
           }
         },
         {
-          "name": "DELETE foreign record by User B -> 403",
+          "name": "DELETE foreign record by Teacher B -> 403",
           "event": [
             {
               "listen": "test",
@@ -2418,7 +2661,7 @@
       "name": "6. Прибирання тестових даних (Cleanup -> 204 & 404)",
       "item": [
         {
-          "name": "DELETE /api/records/:id (User A deletes own record) -> 204",
+          "name": "DELETE /api/records/:recordId (Teacher A deletes own record) -> 204",
           "event": [
             {
               "listen": "test",
@@ -2452,7 +2695,41 @@
           }
         },
         {
-          "name": "GET /api/records/:id after delete -> 404",
+          "name": "DELETE /api/records/:adminRecordId (Admin deletes delegated record) -> 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/records/{{adminRecordId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "records",
+                "{{adminRecordId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/records/:recordId after delete -> 404",
           "event": [
             {
               "listen": "test",

@@ -179,6 +179,7 @@
 <script type="module">
 import {
   getSession,
+  syncSessionProfile,
   apiFetch,
   initTheme,
   renderAuthHeader,
@@ -203,10 +204,15 @@ function refreshHeader() {
 }
 
 bindAuthModal({
-  onSuccess: () => refreshHeader(),
+  onSuccess: ({ user }) => {
+    refreshHeader();
+    if (user.role === "pending") {
+      window.location.href = "auth.html";
+    }
+  },
 });
 
-refreshHeader();
+syncSessionProfile().then(() => refreshHeader());
 
 // --- Каталог ПЗ ---
 let _catalogItems = [];

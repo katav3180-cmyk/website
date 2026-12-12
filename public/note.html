@@ -46,6 +46,19 @@
   </button>
 </footer>
 
+<!-- ═══ МОДАЛКА ВИБОРУ ВИКЛАДАЧА (ТІЛЬКИ ДЛЯ АДМІНА) ═══ -->
+<div id="adminTeacherOverlay" class="login-overlay" onclick="if(event.target===this)this.style.display='none'">
+  <div class="login-modal" style="max-width: 420px;">
+    <button class="login-close" onclick="document.getElementById('adminTeacherOverlay').style.display='none'">&#x2715;</button>
+    <h2 style="font-size: 20px; margin-bottom: 10px;">Для кого бронювання?</h2>
+    <div class="login-field">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="teacherSearch" placeholder="Пошук викладача..." autocomplete="off" oninput="filterTeachers(this.value)">
+    </div>
+    <div id="teacherList" class="teacher-select-list"></div>
+  </div>
+</div>
+
 <!-- ═══ ПОПАП ПЗ ═══ -->
 <div id="sw-popup" class="sw-popup-overlay" onclick="if(event.target===this)this.style.display='none'">
   <div class="sw-popup-box">
@@ -157,6 +170,7 @@
 <script type="module">
 import {
   getSession,
+  syncSessionProfile,
   apiFetch,
   initTheme,
   renderAuthHeader,
@@ -184,8 +198,12 @@ function refreshHeader() {
 }
 
 bindAuthModal({
-  onSuccess: async () => {
+  onSuccess: async ({ user }) => {
     refreshHeader();
+    if (user.role === "pending") {
+      window.location.href = "auth.html";
+      return;
+    }
     await loadAuditories();
   },
 });
@@ -195,12 +213,80 @@ refreshHeader();
 const ROW_H = 110;
 const COL_W = 148;
 
+let _approvedUsers = [];
+
+async function openAdminTeacherModal() {
+  const session = getSession();
+  if (!session || session.role !== "admin") return;
+  try {
+    const { data: users } = await apiFetch("/api/users?limit=100&sort=fullName");
+    _approvedUsers = (users || []).filter((u) => u.role === "teacher" || u.role === "admin");
+    renderTeacherList(_approvedUsers);
+    document.getElementById("teacherSearch").value = "";
+    document.getElementById("adminTeacherOverlay").style.display = "flex";
+    document.getElementById("teacherSearch").focus();
+  } catch (e) {
+    alert(e.message || "Не вдалося завантажити список користувачів");
+  }
+}
+
+function renderTeacherList(list) {
+  const session = getSession();
+  const container = document.getElementById("teacherList");
+  container.innerHTML = "";
+
+  // Швидкий вибір "Для себе"
+  if (session) {
+    const selfOpt = document.createElement("div");
+    selfOpt.className = "teacher-option";
+    selfOpt.innerHTML =
+      `⭐ Для себе (${escapeHtml(session.name || session.email)})` +
+      `<small style="display:block; font-weight:400; color:var(--text-muted)">${escapeHtml(session.email)}</small>`;
+    selfOpt.addEventListener("click", () => {
+      document.getElementById("adminTeacherOverlay").style.display = "none";
+      performBooking(null);
+    });
+    container.appendChild(selfOpt);
+  }
+
+  const others = list.filter((u) => !session || u.id !== session.id);
+  others.forEach((t) => {
+    const option = document.createElement("div");
+    option.className = "teacher-option";
+    const roleLabel = t.role === "admin" ? "Адмін" : "Викладач";
+    option.innerHTML =
+      `${escapeHtml(t.fullName || t.email)} <small style="color:var(--accent)">(${roleLabel})</small>` +
+      `<small style="display:block; font-weight:400; color:var(--text-muted)">${escapeHtml(t.email)}</small>`;
+    option.addEventListener("click", () => {
+      document.getElementById("adminTeacherOverlay").style.display = "none";
+      performBooking(t.id);
+    });
+    container.appendChild(option);
+  });
+
+  if (!others.length && !session) {
+    container.innerHTML =
+      '<p style="text-align:center; padding:20px; color:var(--text-muted)">Підтверджених викладачів не знайдено</p>';
+  }
+}
+
+window.filterTeachers = function (query) {
+  const q = query.toLowerCase().trim();
+  const filtered = _approvedUsers.filter(
+    (t) =>
+      String(t.fullName || "").toLowerCase().includes(q) ||
+      String(t.email || "").toLowerCase().includes(q)
+  );
+  renderTeacherList(filtered);
+};
+
 let ROOMS = []; // [{ id, roomNumber, name }]
 let SOFTWARE = {}; // { [roomNumber]: string[] }
 
 async function loadAuditories() {
-  const session = getSession();
-  if (!session) {
+  const session = await syncSessionProfile();
+  refreshHeader();
+  if (!session || session.role === "pending") {
     ROOMS = [];
     SOFTWARE = {};
     await initGrid();
@@ -311,7 +397,7 @@ function updateConfirmBtn() {
     count > 0 ? `Підтвердити бронювання (${count})` : "Підтвердити бронювання";
 }
 
-function renderEmptyWrapper(message, showLoginBtn = false) {
+function renderEmptyWrapper(message, showLoginBtn = false, linkHref = null, linkText = null) {
   const wrapper = document.getElementById("wrapper");
   wrapper.innerHTML = "";
   const box = document.createElement("div");
@@ -327,6 +413,13 @@ function renderEmptyWrapper(message, showLoginBtn = false) {
     b.textContent = "Увійти або зареєструватися";
     b.onclick = () => window.openLogin();
     box.appendChild(b);
+  } else if (linkHref && linkText) {
+    const a = document.createElement("a");
+    a.href = linkHref;
+    a.className = "login-submit-btn";
+    a.style.cssText = "width:auto; padding:12px 24px; text-decoration:none; display:inline-block;";
+    a.textContent = linkText;
+    box.appendChild(a);
   }
 
   wrapper.appendChild(box);
@@ -558,10 +651,20 @@ function isMobile() {
 }
 
 async function initGrid() {
-  if (!getSession()) {
+  const session = getSession();
+  if (!session) {
     renderEmptyWrapper(
       "Увійдіть до системи, щоб переглядати розклад та бронювати аудиторії.",
       true
+    );
+    return;
+  }
+  if (session.role === "pending") {
+    renderEmptyWrapper(
+      "Ваш акаунт очікує підтвердження адміністратором для отримання ролі викладача.",
+      false,
+      "auth.html",
+      "Перевірити статус заявки"
     );
     return;
   }
@@ -771,23 +874,36 @@ window.filterSoftware = function (query) {
 };
 
 // --- Підтвердження бронювання ---
-document.getElementById("confirmBtn").addEventListener("click", async () => {
-  if (!getSession()) {
+document.getElementById("confirmBtn").addEventListener("click", () => {
+  const session = getSession();
+  if (!session) {
     window.openLogin();
     return;
   }
+  if (session.role === "admin") {
+    openAdminTeacherModal();
+  } else {
+    performBooking(null);
+  }
+});
+
+async function performBooking(targetUserId) {
   const newBookings = [];
   const errors = [];
 
   for (const [, slot] of selectedSlots) {
+    const body = {
+      date: slot.dateStr,
+      pairNumber: slot.pairIdx + 1,
+      auditoryId: slot.auditoryId,
+    };
+    if (targetUserId) {
+      body.targetUserId = targetUserId;
+    }
     try {
       await apiFetch("/api/records", {
         method: "POST",
-        body: {
-          date: slot.dateStr,
-          pairNumber: slot.pairIdx + 1,
-          auditoryId: slot.auditoryId,
-        },
+        body,
       });
       newBookings.push({
         date: slot.dateStr,
@@ -810,7 +926,7 @@ document.getElementById("confirmBtn").addEventListener("click", async () => {
   if (newBookings.length) {
     showBookingSuccess(newBookings);
   }
-});
+}
 
 function showBookingSuccess(bookings) {
   const count = bookings.length;

@@ -16,14 +16,14 @@ router.use(authenticate);
 
 router.get(
   "/",
-  authorize("user", "admin"),
+  authorize("teacher", "admin"),
   validate({ query: listAuditoriesQuerySchema }),
   auditoryController.listAuditories
 );
 
 router.get(
   "/:id",
-  authorize("user", "admin"),
+  authorize("teacher", "admin"),
   validate({ params: idParamSchema }),
   auditoryController.getAuditoryById
 );
