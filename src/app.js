@@ -8,6 +8,7 @@ const requestLogger = require("./middlewares/requestLogger");
 const notFound = require("./middlewares/notFound");
 const errorHandler = require("./middlewares/errorHandler");
 const { getHealth } = require("./controllers/health.controller");
+const apiRoutes = require("./routes");
 
 const PUBLIC_DIR = path.resolve(__dirname, "..", "public");
 
@@ -48,6 +49,9 @@ function createApp() {
 
   // Службовий healthcheck
   app.get("/health", getHealth);
+
+  // REST API
+  app.use("/api", apiRoutes);
 
   // Статичний фронтенд лише з public/
   app.use(express.static(PUBLIC_DIR));
