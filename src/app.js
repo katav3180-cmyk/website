@@ -2,8 +2,10 @@ const express = require("express");
 const path = require("path");
 const helmet = require("helmet");
 const cors = require("cors");
+const swaggerUi = require("swagger-ui-express");
 
 const env = require("./config/env");
+const openApiSpec = require("./docs/openapi");
 const requestLogger = require("./middlewares/requestLogger");
 const notFound = require("./middlewares/notFound");
 const errorHandler = require("./middlewares/errorHandler");
@@ -49,6 +51,21 @@ function createApp() {
 
   // Службовий healthcheck
   app.get("/health", getHealth);
+
+  // Документація OpenAPI + Swagger UI
+  app.get("/docs/openapi.json", (_req, res) => {
+    res.json(openApiSpec);
+  });
+  app.use(
+    "/docs",
+    swaggerUi.serve,
+    swaggerUi.setup(openApiSpec, {
+      explorer: true,
+      swaggerOptions: {
+        persistAuthorization: true,
+      },
+    })
+  );
 
   // REST API
   app.use("/api", apiRoutes);
