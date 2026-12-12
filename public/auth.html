@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вхід — KEFK System</title>
+    <link rel="stylesheet" href="one.css">
+</head>
+<body class="home-page" style="display: flex; align-items: center; justify-content: center;">
+    <div class="login-modal" style="max-width: 600px;">
+        <h2>Реєстрація в системі</h2>
+        <p class="login-hint">Заповніть ваші дані в таблиці нижче для подання запиту на доступ.</p>
+
+        <div class="reg-table-container">
+            <table class="admin-table reg-table-form">
+                <thead>
+                    <tr>
+                        <th>Поле</th>
+                        <th>Значення</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Аккаунт</strong></td>
+                        <td><button id="google-login" class="login-submit-btn">Увійти через Google</button></td>
+                    </tr>
+                    <tr id="name-row" style="display:none">
+                        <td><strong>ПІБ</strong></td>
+                        <td><input type="text" id="reg-name" class="reg-input" placeholder="Іванов І.І."></td>
+                    </tr>
+                    <tr id="status-row" style="display:none">
+                        <td><strong>Статус</strong></td>
+                        <td><span id="reg-status" class="badge badge-pending">Очікування схвалення</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p id="auth-error" class="login-error-msg" style="display:none; margin-top: 12px;"></p>
+
+        <div id="auth-actions" style="margin-top: 20px; display: none;">
+            <button class="login-submit-btn" onclick="submitRequest()">Надіслати запит адміну</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import {
+            initTheme,
+            loginWithGoogle,
+            apiFetch,
+            getSession,
+            setSession,
+        } from "./app-common.js";
+
+        initTheme();
+
+        const errEl = document.getElementById("auth-error");
+
+        function showError(msg) {
+            errEl.textContent = msg;
+            errEl.style.display = "block";
+        }
+
+        function showPendingForm(fullName) {
+            document.getElementById("name-row").style.display = "table-row";
+            document.getElementById("reg-name").value = fullName || "";
+            document.getElementById("status-row").style.display = "table-row";
+            document.getElementById("auth-actions").style.display = "block";
+        }
+
+        // Якщо користувач уже авторизований зі статусом pending — одразу показуємо форму
+        const existingSession = getSession();
+        if (existingSession && existingSession.role === "pending") {
+            showPendingForm(existingSession.name);
+        }
+
+        document.getElementById("google-login").onclick = async () => {
+            errEl.style.display = "none";
+            try {
+                const { profile } = await loginWithGoogle();
+                if (profile.role === "admin") {
+                    window.location.href = "admin.html";
+                } else if (profile.role === "teacher") {
+                    window.location.href = "note.html";
+                } else {
+                    showPendingForm(profile.fullName);
+                }
+            } catch (err) {
+                showError(err.message || "Помилка доступу");
+            }
+        };
+
+        window.submitRequest = async () => {
+            errEl.style.display = "none";
+            const fullName = document.getElementById("reg-name").value.trim();
+            if (!fullName) {
+                showError("Будь ласка, введіть ваше ПІБ.");
+                return;
+            }
+            try {
+                await apiFetch("/me", { method: "PATCH", body: { fullName } });
+                const session = getSession();
+                if (session) {
+                    session.name = fullName;
+                    setSession(session);
+                }
+                alert("Вашу заявку збережено. Будь ласка, очікуйте на підтвердження адміністратором.");
+                window.location.href = "zero.html";
+            } catch (err) {
+                showError(err.message || "Не вдалося зберегти дані");
+            }
+        };
+    </script>
+</body>
+</html>

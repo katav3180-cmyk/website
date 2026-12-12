@@ -1,0 +1,418 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import {
+  getAuth,
+  signInWithPopup,
+  signOut,
+  GoogleAuthProvider,
+  onIdTokenChanged,
+  onAuthStateChanged,
+} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+export const firebaseConfig = {
+  apiKey: "AIzaSyCeqQ1SePBPKEavzjdNsmfVYvgOLehEQUA",
+  authDomain: "labroom-system.firebaseapp.com",
+  projectId: "labroom-system",
+  appId: "1:709287231753:web:2d2a70c718b13f06c313d8",
+};
+
+export const app = initializeApp(firebaseConfig);
+export const auth = getAuth(app);
+export const provider = new GoogleAuthProvider();
+export { onAuthStateChanged };
+
+const SESSION_KEY = "clSession";
+const THEME_KEY = "kefk-theme";
+
+const DAY_NAMES_UA = [
+  "Неділя",
+  "Понеділок",
+  "Вівторок",
+  "Середа",
+  "Четвер",
+  "П'ятниця",
+  "Субота",
+];
+const MONTH_UA_GEN = [
+  "січня",
+  "лютого",
+  "березня",
+  "квітня",
+  "травня",
+  "червня",
+  "липня",
+  "серпня",
+  "вересня",
+  "жовтня",
+  "листопада",
+  "грудня",
+];
+
+export function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function getSession() {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_KEY)) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function setSession(u) {
+  localStorage.setItem(SESSION_KEY, JSON.stringify(u));
+}
+
+export function clearSession() {
+  localStorage.removeItem(SESSION_KEY);
+}
+
+// Автоматичне оновлення ID-токена в локальній сесії
+onIdTokenChanged(auth, async (user) => {
+  const session = getSession();
+  if (user && session) {
+    try {
+      const token = await user.getIdToken();
+      session.idToken = token;
+      setSession(session);
+    } catch {
+      // ігноруємо тимчасові збої оновлення
+    }
+  }
+});
+
+export async function getFreshToken() {
+  if (auth.currentUser) {
+    const token = await auth.currentUser.getIdToken();
+    const session = getSession();
+    if (session && session.idToken !== token) {
+      session.idToken = token;
+      setSession(session);
+    }
+    return token;
+  }
+  const session = getSession();
+  return session?.idToken || null;
+}
+
+export async function apiFetch(path, { method = "GET", body = null } = {}) {
+  const token = await getFreshToken();
+  if (!token) {
+    throw new Error("Необхідно увійти в систему");
+  }
+
+  const headers = { Authorization: `Bearer ${token}` };
+  const options = { method, headers };
+  if (body !== null) {
+    headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+
+  const res = await fetch(path, options);
+  const contentType = res.headers.get("content-type") || "";
+
+  if (contentType.includes("application/json")) {
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || `Помилка сервера: ${res.status}`);
+    }
+    return data;
+  }
+
+  if (!res.ok) {
+    throw new Error(`Помилка сервера: ${res.status} ${res.statusText}`);
+  }
+  return null;
+}
+
+export async function loginWithGoogle() {
+  const result = await signInWithPopup(auth, provider);
+  const token = await result.user.getIdToken();
+
+  const response = await fetch("/me", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    await signOut(auth).catch(() => {});
+    clearSession();
+    throw new Error(data.error || "Доступ заборонено");
+  }
+
+  const sessionObj = {
+    login: data.email,
+    role: data.role,
+    name: data.fullName || data.email || "Користувач",
+    uid: data.uid,
+    idToken: token,
+  };
+  setSession(sessionObj);
+  return { profile: data, session: sessionObj, token };
+}
+
+export async function logoutUser() {
+  clearSession();
+  await signOut(auth).catch(() => {});
+}
+
+// --- ТЕМА ---
+export function applyTheme(dark) {
+  document.body.classList.toggle("dark-theme", dark);
+  const sun = document.getElementById("themeIconSun");
+  const moon = document.getElementById("themeIconMoon");
+  if (sun) sun.style.display = dark ? "none" : "";
+  if (moon) moon.style.display = dark ? "" : "none";
+  localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
+}
+
+export function toggleTheme() {
+  applyTheme(!document.body.classList.contains("dark-theme"));
+}
+
+export function initTheme() {
+  applyTheme(localStorage.getItem(THEME_KEY) === "dark");
+  const btn = document.getElementById("themeToggle");
+  if (btn && !btn.dataset.themeBound) {
+    btn.dataset.themeBound = "1";
+    btn.addEventListener("click", toggleTheme);
+  }
+}
+
+// --- ШАПКА ПРОФІЛЮ / ДРОПДАУН ---
+let _outsideDropdownHandler = null;
+
+export function renderAuthHeader({
+  onLoginClick = null,
+  onMyBookingsClick = null,
+  onLogout = null,
+  showThemeItem = true,
+  showAdminLink = true,
+  showMyBookings = true,
+} = {}) {
+  const session = getSession();
+  const btn = document.getElementById("openLogin");
+  const wrap = document.getElementById("authWrap");
+  if (!btn || !wrap) return;
+
+  const old = document.getElementById("userDropdown");
+  if (old) old.remove();
+  if (_outsideDropdownHandler) {
+    document.removeEventListener("click", _outsideDropdownHandler);
+    _outsideDropdownHandler = null;
+  }
+
+  if (session) {
+    const displayName = session.name || "Користувач";
+    btn.className = "home-avatar-btn";
+    btn.innerHTML = `
+      <span class="home-avatar-letter">${escapeHtml(displayName.charAt(0).toUpperCase())}</span>
+      <span class="home-avatar-name">${escapeHtml(displayName)}</span>
+      <svg class="home-avatar-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="6 9 12 15 18 9"/>
+      </svg>`;
+    btn.title = displayName;
+
+    const canSeeBookings =
+      showMyBookings &&
+      (session.role === "teacher" || session.role === "admin");
+
+    const drop = document.createElement("div");
+    drop.id = "userDropdown";
+    drop.className = "user-dropdown";
+    drop.innerHTML = `
+      <div class="user-dropdown-info">
+        <div class="user-dropdown-name">${escapeHtml(displayName)}</div>
+        <div class="user-dropdown-login">${escapeHtml(session.login || "")}</div>
+      </div>
+      ${
+        showThemeItem
+          ? `<button class="user-dropdown-item home-theme-menu-item" id="dropTheme">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="5"/>
+                <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+              </svg>
+              Змінити тему
+            </button>`
+          : ""
+      }
+      ${
+        showAdminLink && session.role === "admin"
+          ? `<a href="admin.html" class="user-dropdown-item">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/>
+              </svg>
+              Панель адміністратора
+            </a>`
+          : ""
+      }
+      ${
+        canSeeBookings
+          ? `<button class="user-dropdown-item" id="dropMyBookings">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              Мої записи
+            </button>`
+          : ""
+      }
+      <button class="user-dropdown-item danger" id="dropLogout">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        Вийти
+      </button>`;
+    wrap.appendChild(drop);
+
+    btn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      drop.classList.toggle("open");
+    };
+
+    const dropTheme = drop.querySelector("#dropTheme");
+    if (dropTheme) {
+      dropTheme.onclick = () => {
+        drop.classList.remove("open");
+        toggleTheme();
+      };
+    }
+
+    const myBtn = drop.querySelector("#dropMyBookings");
+    if (myBtn) {
+      myBtn.onclick = () => {
+        drop.classList.remove("open");
+        if (onMyBookingsClick) onMyBookingsClick();
+      };
+    }
+
+    drop.querySelector("#dropLogout").onclick = async () => {
+      await logoutUser();
+      if (onLogout) onLogout();
+      else location.reload();
+    };
+
+    _outsideDropdownHandler = (e) => {
+      if (!wrap.contains(e.target)) {
+        drop.classList.remove("open");
+      }
+    };
+    setTimeout(() => {
+      document.addEventListener("click", _outsideDropdownHandler);
+    }, 0);
+  } else {
+    btn.className = "nav-btn secondary-btn";
+    btn.textContent = "Вхід";
+    btn.title = "";
+    btn.style.textDecoration = "none";
+    btn.onclick = (e) => {
+      e.preventDefault();
+      if (onLoginClick) onLoginClick();
+    };
+  }
+}
+
+// --- МОДАЛКА "МОЇ ЗАПИСИ" ---
+function formatBookingsCount(n) {
+  return `${n} ${n === 1 ? "запис" : n >= 2 && n <= 4 ? "записи" : "записів"}`;
+}
+
+export async function openMyBookingsModal({ onLoginRequired, onDeleted } = {}) {
+  const session = getSession();
+  if (!session) {
+    if (onLoginRequired) onLoginRequired();
+    return;
+  }
+
+  const drop = document.getElementById("userDropdown");
+  if (drop) drop.classList.remove("open");
+
+  const listEl = document.getElementById("myBookingsList");
+  const countEl = document.getElementById("myBookingsCount");
+  const overlay = document.getElementById("myBookingsOverlay");
+  if (!listEl || !countEl || !overlay) return;
+
+  let allBookings = [];
+  try {
+    allBookings = await apiFetch("/records");
+  } catch (e) {
+    listEl.innerHTML = `<p class="mb-empty">${escapeHtml(e.message)}</p>`;
+    countEl.textContent = "0 записів";
+    overlay.style.display = "flex";
+    return;
+  }
+
+  const mine = allBookings
+    .filter((b) => b.userId === session.uid)
+    .sort(
+      (a, b) =>
+        String(a.data).localeCompare(String(b.data)) ||
+        Number(a.number) - Number(b.number)
+    );
+
+  countEl.textContent = formatBookingsCount(mine.length);
+  listEl.innerHTML = "";
+
+  if (!mine.length) {
+    listEl.innerHTML = '<p class="mb-empty">У вас ще немає бронювань</p>';
+  } else {
+    mine.forEach((b) => {
+      const d = new Date(b.data + "T00:00:00");
+      const dateLabel = `${DAY_NAMES_UA[d.getDay()]}, ${d.getDate()} ${MONTH_UA_GEN[d.getMonth()]} ${d.getFullYear()} р.`;
+
+      const item = document.createElement("div");
+      item.className = "mb-item";
+      item.innerHTML =
+        `<div class="mb-info">` +
+        `<div class="mb-date">${escapeHtml(dateLabel)}</div>` +
+        `<div class="mb-meta">` +
+        `<span class="mb-pair">` +
+        `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>` +
+        `${escapeHtml(b.number)} пара</span>` +
+        `<span class="mb-room">` +
+        `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>` +
+        `Ауд. ${escapeHtml(b.auditoryId)}</span>` +
+        `</div></div>` +
+        `<button class="mb-delete-btn" title="Видалити">` +
+        `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>` +
+        `</button>`;
+
+      item.querySelector(".mb-delete-btn").addEventListener("click", async () => {
+        try {
+          await apiFetch("/records/" + encodeURIComponent(b.id), {
+            method: "DELETE",
+          });
+        } catch (err) {
+          alert(err.message || "Помилка видалення");
+          return;
+        }
+        item.style.transition = "opacity 0.2s, transform 0.2s";
+        item.style.opacity = "0";
+        item.style.transform = "translateX(16px)";
+        setTimeout(() => {
+          item.remove();
+          const remaining = listEl.querySelectorAll(".mb-item").length;
+          countEl.textContent = formatBookingsCount(remaining);
+          if (!remaining) {
+            listEl.innerHTML =
+              '<p class="mb-empty">У вас ще немає бронювань</p>';
+          }
+          if (onDeleted) onDeleted();
+        }, 200);
+      });
+
+      listEl.appendChild(item);
+    });
+  }
+
+  overlay.style.display = "flex";
+}
+
+export function closeMyBookingsModal() {
+  const overlay = document.getElementById("myBookingsOverlay");
+  if (overlay) overlay.style.display = "none";
+}

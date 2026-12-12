@@ -1,4 +1,4 @@
-FROM node:18-alpine
+FROM node:20-alpine
 
 # Встановлюємо робочу директорію
 WORKDIR /usr/src/app
@@ -6,10 +6,10 @@ WORKDIR /usr/src/app
 # Копіюємо файли залежностей
 COPY package*.json ./
 
-# Встановлюємо лише необхідні для production залежності
-RUN npm install --production
+# Встановлюємо лише production-залежності
+RUN npm ci --omit=dev
 
-# Копіюємо весь вихідний код
+# Копіюємо вихідний код (секрети виключено через .dockerignore)
 COPY . .
 
 # Налаштовуємо права доступу для користувача node

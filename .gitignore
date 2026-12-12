@@ -1,16 +1,19 @@
-<<<<<<< HEAD
-# Node modules
+# Залежності
 node_modules/
 
-# Bookings data (optional - remove if you want to commit bookings)
+# Секрети та конфігурація
+.env
+.env.*
+serviceAccountKey*.json*
+
+# Архіви та локальні дані
+*.zip
 bookings.json
 bookings.backup.json
 
-# Logs
+# Логи та системні файли
 *.log
 npm-debug.log*
-
-# OS files
 .DS_Store
 Thumbs.db
 
@@ -19,15 +22,3 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
-=======
-# Залежності
-node_modules/
-
-# Секрети та конфігурація
-.env
-serviceAccountKey*.json
-
-# Логи та системні файли
-npm-debug.log*
-.DS_Store
->>>>>>> e5cfde3592da0d1ebe77638fff5540a6753e51e1

@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KEFK — Бронювання аудиторій</title>
+  <link rel="stylesheet" href="one.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body class="home-page">
+
+<div class="home-wrap">
+
+  <canvas id="home-canvas"></canvas>
+
+  <!-- ===== HEADER ===== -->
+  <header class="home-header">
+    <div class="home-nav">
+      <div class="home-logo">
+        <div class="home-logo-icon">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+          </svg>
+        </div>
+        <span>KEFK</span>
+      </div>
+
+      <div class="home-header-right">
+        <button class="home-theme-btn home-theme-btn--desktop" id="themeToggle" title="Змінити тему">
+          <svg id="themeIconSun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"/>
+            <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+          <svg id="themeIconMoon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+        <div style="position:relative" id="authWrap">
+          <a href="#" class="nav-btn secondary-btn" id="openLogin">Вхід</a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== HERO ===== -->
+  <main class="home-main">
+    <section class="home-hero">
+      <h1>Запис у комп'ютерні аудиторії</h1>
+      <p id="heroSubtitle" class="hero-subtitle-anim">Обирай зручний час, потрібну аудиторію та записуйся онлайн всього за пару кліків.</p>
+      <div class="home-dots" id="heroDots">
+        <span class="home-dot active"></span>
+        <span class="home-dot"></span>
+        <span class="home-dot"></span>
+        <span class="home-dot"></span>
+      </div>
+    </section>
+
+    <!-- ===== CARDS ===== -->
+    <section class="home-cards">
+
+      <div class="home-card">
+        <div class="home-card-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="8" y1="6" x2="21" y2="6"/>
+            <line x1="8" y1="12" x2="21" y2="12"/>
+            <line x1="8" y1="18" x2="21" y2="18"/>
+            <line x1="3" y1="6" x2="3.01" y2="6"/>
+            <line x1="3" y1="12" x2="3.01" y2="12"/>
+            <line x1="3" y1="18" x2="3.01" y2="18"/>
+          </svg>
+        </div>
+        <h3>Список аудиторій</h3>
+        <p>Перегляд доступних приміщень та їх характеристик.</p>
+        <a href="rooms.html" class="home-card-btn">
+          Переглянути
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14M12 5l7 7-7 7"/>
+          </svg>
+        </a>
+      </div>
+
+      <div class="home-card home-card--featured">
+        <div class="home-card-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+        </div>
+        <h3>Записатися в аудиторію</h3>
+        <p>Швидке бронювання місця на зручний час.</p>
+        <a href="note.html" class="home-card-btn home-card-btn--primary">
+          Записатися
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14M12 5l7 7-7 7"/>
+          </svg>
+        </a>
+      </div>
+
+      <div class="home-card">
+        <div class="home-card-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2"/>
+            <line x1="8" y1="21" x2="16" y2="21"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+          </svg>
+        </div>
+        <h3>Встановлені програми</h3>
+        <p>Перелік софту, доступного в кожній аудиторії.</p>
+        <a href="#" id="openSoftwareCatalog" class="home-card-btn">
+          Перелік софту
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14M12 5l7 7-7 7"/>
+          </svg>
+        </a>
+      </div>
+
+    </section>
+  </main>
+
+</div>
+
+<!-- ===== МОДАЛКА ВХОДУ ===== -->
+<div id="loginOverlay" class="login-overlay" onclick="if(event.target===this)closeLogin()">
+  <div class="login-modal">
+    <button class="login-close" onclick="closeLogin()">&#x2715;</button>
+    <h2>Вхід до системи</h2>
+    <p style="text-align: center; color: var(--text-muted); margin-bottom: 20px;">Увійдіть через ваш корпоративний акаунт <b>@kadet.ukr.education</b></p>
+    <button class="login-submit-btn" onclick="submitLogin()" style="display: flex; align-items: center; justify-content: center; gap: 10px;">
+      <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.66l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+      Увійти через Google
+    </button>
+    <p id="loginError" class="login-error-msg" style="display:none"></p>
+    <p class="login-hint" style="margin-top: 20px;">Якщо у вас виникли проблеми з доступом, зверніться до системного адміністратора</p>
+  </div>
+</div>
+
+<!-- ===== МОДАЛКА "МОЇ ЗАПИСИ" ===== -->
+<div id="myBookingsOverlay" class="my-bookings-overlay" onclick="if(event.target===this)closeMyBookings()">
+  <div class="my-bookings-modal">
+    <div class="my-bookings-header">
+      <div>
+        <h2 class="my-bookings-title">Мої записи</h2>
+        <p class="my-bookings-count" id="myBookingsCount"></p>
+      </div>
+      <button class="my-bookings-close" onclick="closeMyBookings()">&#x2715;</button>
+    </div>
+    <div class="my-bookings-list" id="myBookingsList"></div>
+  </div>
+</div>
+
+<!-- ===== ПОПАП КАТАЛОГУ ПЗ ===== -->
+<div id="sw-popup" class="sw-popup-overlay" onclick="if(event.target===this)this.style.display='none'">
+  <div class="sw-popup-box">
+    <div class="sw-popup-header">
+      <span id="sw-popup-title">Встановлені програми</span>
+      <button onclick="document.getElementById('sw-popup').style.display='none'">&times;</button>
+    </div>
+    <div class="sw-popup-search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="sw-search-input" placeholder="Пошук програми або аудиторії..." autocomplete="off" />
+    </div>
+    <div id="sw-popup-body" class="sw-popup-body"></div>
+  </div>
+</div>
+
+<script type="module">
+import {
+  getSession,
+  loginWithGoogle,
+  apiFetch,
+  initTheme,
+  renderAuthHeader,
+  openMyBookingsModal,
+  closeMyBookingsModal,
+  escapeHtml,
+} from "./app-common.js";
+
+initTheme();
+
+window.openLogin = function () {
+  document.getElementById("loginOverlay").style.display = "flex";
+};
+
+window.closeLogin = function () {
+  document.getElementById("loginOverlay").style.display = "none";
+  document.getElementById("loginError").style.display = "none";
+};
+
+window.openMyBookings = function () {
+  openMyBookingsModal({ onLoginRequired: window.openLogin });
+};
+
+window.closeMyBookings = closeMyBookingsModal;
+
+function refreshHeader() {
+  renderAuthHeader({
+    onLoginClick: window.openLogin,
+    onMyBookingsClick: window.openMyBookings,
+  });
+}
+
+window.submitLogin = async function () {
+  const errEl = document.getElementById("loginError");
+  errEl.style.display = "none";
+  try {
+    const { profile } = await loginWithGoogle();
+    if (profile.role === "pending") {
+      window.location.href = "auth.html";
+      return;
+    }
+    window.closeLogin();
+    refreshHeader();
+  } catch (e) {
+    errEl.textContent = "Помилка входу: " + e.message;
+    errEl.style.display = "block";
+  }
+};
+
+refreshHeader();
+
+// --- Каталог ПЗ ---
+let _catalogItems = [];
+
+function renderSoftwareCatalog(items) {
+  const body = document.getElementById("sw-popup-body");
+  if (!items.length) {
+    body.innerHTML = '<p class="sw-empty">Нічого не знайдено</p>';
+    return;
+  }
+  body.innerHTML = items
+    .map(
+      (item) =>
+        `<div class="sw-item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">` +
+        `<span><strong>${escapeHtml(item.name)}</strong> <small style="color:var(--text-muted)">v${escapeHtml(item.version)}</small></span>` +
+        `<small style="color:var(--accent);font-weight:600;text-align:right;">${item.rooms.length ? "Ауд. " + escapeHtml(item.rooms.join(", ")) : "—"}</small>` +
+        `</div>`
+    )
+    .join("");
+}
+
+document.getElementById("sw-search-input").addEventListener("input", (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  if (!q) {
+    renderSoftwareCatalog(_catalogItems);
+    return;
+  }
+  renderSoftwareCatalog(
+    _catalogItems.filter(
+      (i) =>
+        i.name.toLowerCase().includes(q) ||
+        i.version.toLowerCase().includes(q) ||
+        i.rooms.some((r) => r.toLowerCase().includes(q))
+    )
+  );
+});
+
+document.getElementById("openSoftwareCatalog").addEventListener("click", async (e) => {
+  e.preventDefault();
+  const session = getSession();
+  if (!session) {
+    window.openLogin();
+    return;
+  }
+  const popup = document.getElementById("sw-popup");
+  const body = document.getElementById("sw-popup-body");
+  document.getElementById("sw-search-input").value = "";
+  body.innerHTML = '<p class="sw-empty">Завантаження...</p>';
+  popup.style.display = "flex";
+
+  try {
+    const [swList, audList] = await Promise.all([
+      apiFetch("/software"),
+      apiFetch("/auditory"),
+    ]);
+    _catalogItems = swList.map((sw) => ({
+      name: sw.name || "",
+      version: sw.version || "",
+      rooms: audList
+        .filter((a) => Array.isArray(a.softwareIds) && a.softwareIds.includes(sw.id))
+        .map((a) => String(a.roomNumber))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
+    }));
+    renderSoftwareCatalog(_catalogItems);
+  } catch (err) {
+    body.innerHTML = `<p class="sw-empty">${escapeHtml(err.message)}</p>`;
+  }
+});
+</script>
+
+<script>
+/* ── Rotating subtitle ── */
+const subtitles = [
+  'Обирай зручний час, потрібну аудиторію та записуйся онлайн всього за пару кліків.',
+  'Переглядай доступні комп\'ютерні аудиторії та їх характеристики в одному місці.',
+  'Швидке бронювання — від вибору аудиторії до підтвердження за кілька кліків.',
+  'Зручний запис у комп\'ютерні класи без черг та зайвих дзвінків — все онлайн у кілька кроків.',
+];
+
+let subIdx = 0;
+const subEl = document.getElementById('heroSubtitle');
+const dots  = document.querySelectorAll('#heroDots .home-dot');
+
+function updateDots(idx) {
+  dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+}
+
+function nextSubtitle() {
+  subEl.classList.remove('subtitle-visible');
+  subEl.classList.add('subtitle-hidden');
+
+  setTimeout(() => {
+    subIdx = (subIdx + 1) % subtitles.length;
+    subEl.textContent = subtitles[subIdx];
+    updateDots(subIdx);
+    subEl.classList.remove('subtitle-hidden');
+    subEl.classList.add('subtitle-visible');
+  }, 500);
+}
+
+subEl.classList.add('subtitle-visible');
+updateDots(0);
+setInterval(nextSubtitle, 4000);
+
+dots.forEach((d, i) => {
+  d.style.cursor = 'pointer';
+  d.addEventListener('click', () => {
+    subEl.classList.remove('subtitle-visible');
+    subEl.classList.add('subtitle-hidden');
+    setTimeout(() => {
+      subIdx = i;
+      subEl.textContent = subtitles[subIdx];
+      updateDots(subIdx);
+      subEl.classList.remove('subtitle-hidden');
+      subEl.classList.add('subtitle-visible');
+    }, 500);
+  });
+});
+
+/* ══════════════════════════════════════
+   PARTICLES + GRADIENT BACKGROUND
+══════════════════════════════════════ */
+(function () {
+  const canvas = document.getElementById('home-canvas');
+  const ctx = canvas.getContext('2d');
+  let W, H;
+
+  function resize() {
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+
+  const COUNT = 55;
+  const particles = Array.from({ length: COUNT }, () => ({
+    x:  Math.random(),
+    y:  Math.random(),
+    r:  rnd(1.5, 4),
+    vx: rnd(-0.06, 0.06),
+    vy: rnd(-0.08, -0.02),
+    a:  rnd(0.3, 0.8),
+    va: rnd(-0.003, 0.003),
+  }));
+
+  const MAX_DIST = 0.18;
+  function isDark() { return document.body.classList.contains('dark-theme'); }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const dark = isDark();
+
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    if (dark) {
+      bg.addColorStop(0,   '#0d0d1a');
+      bg.addColorStop(0.5, '#111128');
+      bg.addColorStop(1,   '#0a0a1f');
+    } else {
+      bg.addColorStop(0,   '#f0f2ff');
+      bg.addColorStop(0.5, '#e8eaff');
+      bg.addColorStop(1,   '#eef0fb');
+    }
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    const blob1 = ctx.createRadialGradient(W * 0.1, H * 0.2, 0, W * 0.1, H * 0.2, W * 0.4);
+    blob1.addColorStop(0, dark ? 'rgba(99,102,241,0.18)' : 'rgba(99,102,241,0.12)');
+    blob1.addColorStop(1, 'rgba(99,102,241,0)');
+    ctx.fillStyle = blob1;
+    ctx.fillRect(0, 0, W, H);
+
+    const blob2 = ctx.createRadialGradient(W * 0.9, H * 0.8, 0, W * 0.9, H * 0.8, W * 0.35);
+    blob2.addColorStop(0, dark ? 'rgba(139,92,246,0.15)' : 'rgba(139,92,246,0.10)');
+    blob2.addColorStop(1, 'rgba(139,92,246,0)');
+    ctx.fillStyle = blob2;
+    ctx.fillRect(0, 0, W, H);
+
+    particles.forEach(p => {
+      p.x += p.vx * 0.001;
+      p.y += p.vy * 0.001;
+      p.a += p.va;
+      if (p.a < 0.15) { p.a = 0.15; p.va *= -1; }
+      if (p.a > 0.85) { p.a = 0.85; p.va *= -1; }
+      if (p.x < -0.05) p.x = 1.05;
+      if (p.x > 1.05)  p.x = -0.05;
+      if (p.y < -0.05) p.y = 1.05;
+      if (p.y > 1.05)  p.y = -0.05;
+    });
+
+    const lineColor = dark ? '139,92,246' : '99,102,241';
+    for (let i = 0; i < COUNT; i++) {
+      for (let j = i + 1; j < COUNT; j++) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < MAX_DIST) {
+          const alpha = (1 - dist / MAX_DIST) * 0.25;
+          ctx.beginPath();
+          ctx.moveTo(particles[i].x * W, particles[i].y * H);
+          ctx.lineTo(particles[j].x * W, particles[j].y * H);
+          ctx.strokeStyle = `rgba(${lineColor},${alpha})`;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    }
+
+    const dotColor = dark ? '167,139,250' : '99,102,241';
+    particles.forEach(p => {
+      ctx.beginPath();
+      ctx.arc(p.x * W, p.y * H, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${dotColor},${p.a})`;
+      ctx.fill();
+    });
+
+    requestAnimationFrame(draw);
+  }
+
+  draw();
+})();
+</script>
+
+</body>
+</html>

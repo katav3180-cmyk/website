@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Адмін-панель KEFK</title>
+    <link rel="stylesheet" href="one.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body class="home-page">
+    <!-- ШАПКА -->
+    <header class="home-header">
+        <div class="home-nav">
+            <div class="home-logo">
+                <div class="home-logo-icon">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                </div>
+                <span>KEFK Admin</span>
+            </div>
+            <div class="home-header-right">
+                <button class="home-theme-btn" id="themeToggle" title="Змінити тему">
+                    <svg id="themeIconSun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                    <svg id="themeIconMoon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </button>
+                <div style="position:relative" id="authWrap">
+                    <button class="nav-btn secondary-btn" id="openLogin">Вхід</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="dashboard-container">
+        <aside class="sidebar">
+            <nav style="margin-top: 40px; display: flex; flex-direction: column; gap: 10px;">
+                <button class="nav-btn secondary-btn primary-action" id="btn-users" onclick="showTab('users')">👥 Користувачі</button>
+                <button class="nav-btn secondary-btn" id="btn-software" onclick="showTab('software')">💿 Програми</button>
+                <button class="nav-btn secondary-btn" id="btn-auditories" onclick="showTab('auditories')">🏫 Аудиторії</button>
+                <button class="nav-btn secondary-btn" id="btn-records" onclick="showTab('records')">🗓️ Всі записи</button>
+                <a href="zero.html" class="nav-btn secondary-btn">На головну</a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <div id="users-section" class="tab-content">
+                <div class="admin-section-header">
+                    <h1>Користувачі</h1>
+                    <div class="badge badge-admin">Керування доступом</div>
+                </div>
+                <table class="admin-table" id="users-table">
+                    <thead>
+                        <tr>
+                            <th>Ім'я</th>
+                            <th>Email</th>
+                            <th>Роль</th>
+                            <th>Дії</th>
+                        </tr>
+                    </thead>
+                    <tbody id="users-list"></tbody>
+                </table>
+            </div>
+
+            <div id="software-section" class="tab-content" style="display:none;">
+                <div class="admin-section-header">
+                    <h1>Програмне забезпечення</h1>
+                    <button class="card-btn primary-action" onclick="addSoftware()">+ Додати ПЗ</button>
+                </div>
+                <table class="admin-table">
+                    <thead>
+                        <tr><th>ID</th><th>Назва</th><th>Версія</th><th>Дії</th></tr>
+                    </thead>
+                    <tbody id="software-list"></tbody>
+                </table>
+            </div>
+
+            <div id="auditories-section" class="tab-content" style="display:none;">
+                <div class="admin-section-header">
+                    <h1>Аудиторії</h1>
+                    <button class="card-btn primary-action" onclick="addAuditory()">+ Додати аудиторію</button>
+                </div>
+                <table class="admin-table">
+                    <thead>
+                        <tr><th>Аудиторія</th><th>Встановлене ПЗ</th><th>Дії</th></tr>
+                    </thead>
+                    <tbody id="auditories-list"></tbody>
+                </table>
+            </div>
+
+            <div id="records-section" class="tab-content" style="display:none;">
+                <div class="admin-section-header">
+                    <h1>Всі записи бронювання</h1>
+                </div>
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Дата</th>
+                            <th>Ауд.</th>
+                            <th>Пара</th>
+                            <th>Викладач</th>
+                            <th>Дії</th>
+                        </tr>
+                    </thead>
+                    <tbody id="records-list"></tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- Модальне вікно редагування ПЗ -->
+    <div id="sw-edit-overlay" class="login-overlay" onclick="if(event.target===this)closeSwModal()">
+        <div class="login-modal" style="max-width: 400px;">
+            <button class="login-close" onclick="closeSwModal()">&#x2715;</button>
+            <h2 id="sw-modal-title">Редагувати ПЗ</h2>
+            <div class="login-field">
+                <input type="text" id="edit-sw-name" placeholder="Назва ПЗ" autocomplete="off">
+            </div>
+            <div class="login-field">
+                <input type="text" id="edit-sw-version" placeholder="Версія" autocomplete="off">
+            </div>
+            <input type="hidden" id="edit-sw-id">
+            <button class="login-submit-btn" onclick="saveSwEdit()">Зберегти зміни</button>
+        </div>
+    </div>
+
+    <!-- Модальне вікно редагування/додавання Аудиторії -->
+    <div id="aud-edit-overlay" class="login-overlay" onclick="if(event.target===this)closeAudModal()">
+        <div class="login-modal" style="max-width: 400px;">
+            <button class="login-close" onclick="closeAudModal()">&#x2715;</button>
+            <h2 id="aud-modal-title">Редагувати Аудиторію</h2>
+            <div class="login-field">
+                <input type="text" id="edit-aud-roomNumber" placeholder="Номер аудиторії (наприклад, 84)" autocomplete="off">
+            </div>
+            <div class="login-field">
+                <input type="text" id="edit-aud-name" placeholder="Опис/Назва (наприклад, Кабінет інформатики)" autocomplete="off">
+            </div>
+            <input type="hidden" id="edit-aud-id">
+            <button class="login-submit-btn" onclick="saveAudEdit()">Зберегти зміни</button>
+        </div>
+    </div>
+
+    <!-- Модальне вікно вибору ПЗ для додавання в аудиторію -->
+    <div id="add-sw-overlay" class="login-overlay" onclick="if(event.target===this)closeAddSwModal()">
+        <div class="login-modal" style="max-width: 450px;">
+            <button class="login-close" onclick="closeAddSwModal()">&#x2715;</button>
+            <h2>Додати ПЗ до аудиторії</h2>
+            <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 15px;">Виберіть програми зі списку доступних:</p>
+            <div id="add-sw-list" style="max-height: 300px; overflow-y: auto; margin-bottom: 20px; border: 1px solid var(--border); border-radius: 12px; padding: 10px;"></div>
+            <input type="hidden" id="add-sw-aud-id">
+            <button class="login-submit-btn" onclick="saveAddSwToAud()">Додати вибране</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import {
+            auth,
+            onAuthStateChanged,
+            apiFetch,
+            initTheme,
+            renderAuthHeader,
+            setSession,
+            escapeHtml,
+        } from "./app-common.js";
+
+        initTheme();
+
+        let _currentAdminUid = null;
+        let _softwareCache = [];
+        let _auditoriesCache = [];
+
+        function apiRequest(path, method = "GET", body = null) {
+            return apiFetch(path, { method, body });
+        }
+
+        function formatTimestamp(ts) {
+            const secs = ts?._seconds ?? ts?.seconds;
+            if (!secs) return "—";
+            return new Date(secs * 1000).toLocaleString("uk-UA");
+        }
+
+        window.showTab = (tab) => {
+            document.querySelectorAll(".tab-content").forEach((s) => (s.style.display = "none"));
+            document.querySelectorAll(".sidebar .nav-btn").forEach((b) => {
+                b.classList.remove("primary-action", "active");
+            });
+
+            document.getElementById(`${tab}-section`).style.display = "block";
+            document.getElementById(`btn-${tab}`).classList.add("primary-action");
+
+            if (tab === "users") loadUsers();
+            if (tab === "software") loadSoftware();
+            if (tab === "auditories") loadAuditories();
+            if (tab === "records") loadAllRecords();
+        };
+
+        async function loadUsers() {
+            try {
+                const users = await apiRequest("/users");
+                const list = document.getElementById("users-list");
+                list.innerHTML = users
+                    .map((u) => {
+                        const safeUid = escapeHtml(u.uid);
+                        const isSelf = u.uid === _currentAdminUid;
+                        return `
+                        <tr class="expand-row" onclick="toggleDetails('${safeUid}')">
+                            <td>${escapeHtml(u.fullName)}</td>
+                            <td>${escapeHtml(u.email)}</td>
+                            <td onclick="event.stopPropagation()">
+                                ${
+                                    u.role === "pending"
+                                        ? `<button onclick="approveUser('${safeUid}')" class="badge badge-pending" style="border:none; cursor:pointer; outline:none; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: 600;">Схвалити</button>`
+                                        : `<select onchange="updateUserRole('${safeUid}', this.value)" class="badge badge-${escapeHtml(u.role)}" style="border:none; cursor:pointer; outline:none;" ${isSelf ? "disabled title='Неможливо змінити власну роль'" : ""}>
+                                            <option value="teacher" ${u.role === "teacher" ? "selected" : ""}>Викладач</option>
+                                            <option value="admin" ${u.role === "admin" ? "selected" : ""}>Адмін</option>
+                                          </select>`
+                                }
+                            </td>
+                            <td onclick="event.stopPropagation()">
+                                ${
+                                    isSelf
+                                        ? `<span style="font-size:12px; color:var(--text-muted)">Ви</span>`
+                                        : `<button onclick="deleteUser('${safeUid}')" class="mb-delete-btn" title="Видалити">🗑️</button>`
+                                }
+                            </td>
+                        </tr>
+                        <tr id="details-${safeUid}" style="display:none"><td colspan="4">
+                            <div class="details-content">UID: ${safeUid}<br>Створено: ${escapeHtml(formatTimestamp(u.createdAt))}</div>
+                        </td></tr>`;
+                    })
+                    .join("");
+            } catch (e) {
+                alert(e.message);
+            }
+        }
+
+        window.toggleDetails = (uid) => {
+            const el = document.getElementById(`details-${uid}`);
+            if (el) el.style.display = el.style.display === "none" ? "table-row" : "none";
+        };
+
+        window.approveUser = async (uid) => {
+            try {
+                await apiRequest(`/users/role/${encodeURIComponent(uid)}`, "PATCH", { role: "teacher" });
+                loadUsers();
+            } catch (e) {
+                alert(e.message);
+            }
+        };
+
+        window.updateUserRole = async (uid, newRole) => {
+            try {
+                await apiRequest(`/users/role/${encodeURIComponent(uid)}`, "PATCH", { role: newRole });
+                loadUsers();
+            } catch (e) {
+                alert(e.message);
+                loadUsers();
+            }
+        };
+
+        window.deleteUser = async (uid) => {
+            if (!confirm("Видалити користувача назавжди?")) return;
+            try {
+                await apiRequest(`/users/${encodeURIComponent(uid)}`, "DELETE");
+                loadUsers();
+            } catch (e) {
+                alert(e.message);
+            }
+        };
+
+        window.loadSoftware = async () => {
+            try {
+                const sw = await apiRequest("/software");
+                _softwareCache = sw;
+                const list = document.getElementById("software-list");
+                list.innerHTML = sw
+                    .map((s) => {
+                        const safeId = escapeHtml(s.id);
+                        return `
+                        <tr>
+                            <td>${safeId}</td>
+                            <td>${escapeHtml(s.name)}</td>
+                            <td>${escapeHtml(s.version)}</td>
+                            <td>
+                                <button onclick="editSoftware('${safeId}')" class="mb-edit-btn" title="Редагувати">✏️</button>
+                                <button onclick="deleteSw('${safeId}')" class="mb-delete-btn" title="Видалити">🗑️</button>
+                            </td>
+                        </tr>`;
+                    })
+                    .join("");
+            } catch (e) {
+                alert(e.message);
+            }
+        };
+
+        window.removeSwFromAud = async (auditoryId, softwareId) => {
+            if (!confirm("Прибрати це ПЗ з аудиторії?")) return;
+            try {
+                const auditories = await apiRequest("/auditory");
+                const auditory = auditories.find((a) => a.id === auditoryId);
+                if (!auditory) return;
+                const newSoftwareIds = (auditory.softwareIds || []).filter((id) => id !== softwareId);
+                await apiRequest(`/auditory/${encodeURIComponent(auditoryId)}`, "PATCH", {
+                    softwareIds: newSoftwareIds,
+                });
+                loadAuditories();
+            } catch (e) {
+                alert(e.message);
+            }
+        };
+
+        window.openAddSwToAudModal = async (auditoryId) => {
+            try {
+                const [software, auditories] = await Promise.all([
+                    apiRequest("/software"),
+                    apiRequest("/auditory"),
+                ]);
+                const auditory = auditories.find((a) => a.id === auditoryId);
+                const currentSwIds = auditory?.softwareIds || [];
+
+                const available = software.filter((s) => !currentSwIds.includes(s.id));
+                const listEl = document.getElementById("add-sw-list");
+
+                if (available.length === 0) {
+                    listEl.innerHTML =
+                        '<p style="text-align:center; padding:20px;">Все доступне ПЗ вже додано</p>';
+                } else {
+                    listEl.innerHTML = available
+                        .map(
+                            (s) => `
+                        <label style="display:flex; align-items:center; gap:12px; padding:10px; border-bottom:1px solid var(--border); cursor:pointer;">
+                            <input type="checkbox" value="${escapeHtml(s.id)}" class="sw-checkbox" style="width:18px; height:18px;">
+                            <span style="font-weight:500;">${escapeHtml(s.name)} <small style="color:var(--text-muted)">v${escapeHtml(s.version)}</small></span>
+                        </label>`
+                        )
+                        .join("");
+                }
+
+                document.getElementById("add-sw-aud-id").value = auditoryId;
+                document.getElementById("add-sw-overlay").style.display = "flex";
+            } catch (e) {
+                alert(e.message);
+            }
+        };
+
+        window.saveAddSwToAud = async () => {
+            try {
+                const auditoryId = document.getElementById("add-sw-aud-id").value;
+                const selectedIds = Array.from(
+                    document.querySelectorAll(".sw-checkbox:checked")
+                ).map((cb) => cb.value);
+                if (selectedIds.length === 0) return window.closeAddSwModal();
+
+                const auditories = await apiRequest("/auditory");
+                const auditory = auditories.find((a) => a.id === auditoryId);
+                const merged = Array.from(new Set([...(auditory?.softwareIds || []), ...selectedIds]));
+                await apiRequest(`/auditory/${encodeURIComponent(auditoryId)}`, "PATCH", {
+                    softwareIds: merged,
+                });
+                window.closeAddSwModal();
+                loadAuditories();
+            } catch (e) {
+                alert(e.message);
+            }
+        };
+
+        window.closeAddSwModal = () => {
+            document.getElementById("add-sw-overlay").style.display = "none";
+        };
+
+        window.loadAuditories = async () => {
+            try {
+                const [auditories, software] = await Promise.all([
+                    apiRequest("/auditory"),
+                    apiRequest("/software"),
+                ]);
+                _auditoriesCache = auditories;
+                _softwareCache = software;
+
+                const sorted = [...auditories].sort((a, b) =>
+                    String(a.roomNumber).localeCompare(String(b.roomNumber), undefined, {
+                        numeric: true,
+                    })
+                );
+
+                const list = document.getElementById("auditories-list");
+                list.innerHTML = sorted
+                    .map((a) => {
+                        const safeAid = escapeHtml(a.id);
+                        return `
+                        <tr>
+                            <td><strong>${escapeHtml(a.roomNumber)}</strong><br><small>${escapeHtml(a.name || "")}</small></td>
+                            <td>
+                                <div class="sw-manage-tags" style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px;">
+                                    ${(a.softwareIds || [])
+                                        .map((sid) => {
+                                            const s = software.find((sw) => sw.id === sid);
+                                            return s
+                                                ? `<span class="badge badge-teacher">${escapeHtml(s.name)} <b onclick="removeSwFromAud('${safeAid}', '${escapeHtml(sid)}')" style="cursor:pointer;margin-left:5px">×</b></span>`
+                                                : "";
+                                        })
+                                        .join("")}
+                                </div>
+                                <button class="nav-btn secondary-btn" style="padding:4px 8px; font-size:12px" onclick="openAddSwToAudModal('${safeAid}')">+ Додати ПЗ</button>
+                            </td>
+                            <td>
+                                <button onclick="editAuditory('${safeAid}')" class="mb-edit-btn" title="Редагувати">✏️</button>
+                                <button onclick="deleteAuditory('${safeAid}')" class="mb-delete-btn" title="Видалити">🗑️</button>
+                            </td>
+                        </tr>`;
+                    })
+                    .join("");
+            } catch (e) {
+                alert(e.message);
+            }
+        };
+
+        window.loadAllRecords = async () => {
+            try {
+                const records = await apiRequest("/records");
+                const sorted = records.sort(
+                    (a, b) =>
+                        String(b.data).localeCompare(String(a.data)) ||
+                        Number(a.number) - Number(b.number)
+                );
+                const list = document.getElementById("records-list");
+                list.innerHTML = sorted
+                    .map(
+                        (r) => `
+                        <tr>
+                            <td>${escapeHtml(r.data)}</td>
+                            <td>${escapeHtml(r.auditoryId)}</td>
+                            <td>${escapeHtml(r.number)} пара</td>
+                            <td>${escapeHtml(r.userName)}</td>
+                            <td><button onclick="deleteRecord('${escapeHtml(r.id)}')" class="mb-delete-btn" title="Видалити">🗑️</button></td>
+                        </tr>`
+                    )
+                    .join("");
+            } catch (e) {
+                alert(e.message);
+            }
+        };
+
+        window.deleteRecord = async (id) => {
+            if (!confirm("Видалити цей запис?")) return;
+            try {
+                await apiRequest(`/records/${encodeURIComponent(id)}`, "DELETE");
+                loadAllRecords();
+            } catch (e) {
+                alert(e.message);
+            }
+        };
+
+        window.addSoftware = () => {
+            document.getElementById("sw-modal-title").textContent = "Додати ПЗ";
+            document.getElementById("edit-sw-id").value = "sw_" + Date.now();
+            document.getElementById("edit-sw-name").value = "";
+            document.getElementById("edit-sw-version").value = "";
+            document.getElementById("sw-edit-overlay").style.display = "flex";
+        };
+
+        window.editSoftware = (id) => {
+            const sw = _softwareCache.find((s) => s.id === id);
+            if (!sw) return;
+            document.getElementById("sw-modal-title").textContent = "Редагувати ПЗ";
+            document.getElementById("edit-sw-id").value = sw.id;
+            document.getElementById("edit-sw-name").value = sw.name || "";
+            document.getElementById("edit-sw-version").value = sw.version || "";
+            document.getElementById("sw-edit-overlay").style.display = "flex";
+        };
+
+        window.deleteSw = async (id) => {
+            if (!confirm("Видалити це ПЗ? Це також прибере його з усіх аудиторій.")) return;
+            try {
+                await apiRequest(`/software/${encodeURIComponent(id)}`, "DELETE");
+                loadSoftware();
+            } catch (e) {
+                alert(e.message);
+            }
+        };
+
+        window.addAuditory = () => {
+            document.getElementById("aud-modal-title").textContent = "Додати Аудиторію";
+            document.getElementById("edit-aud-id").value = "new_aud_" + Date.now();
+            document.getElementById("edit-aud-roomNumber").value = "";
+            document.getElementById("edit-aud-name").value = "";
+            document.getElementById("aud-edit-overlay").style.display = "flex";
+        };
+
+        window.editAuditory = (id) => {
+            const aud = _auditoriesCache.find((a) => a.id === id);
+            if (!aud) return;
+            document.getElementById("aud-modal-title").textContent = "Редагувати Аудиторію";
+            document.getElementById("edit-aud-id").value = aud.id;
+            document.getElementById("edit-aud-roomNumber").value = aud.roomNumber || "";
+            document.getElementById("edit-aud-name").value = aud.name || "";
+            document.getElementById("aud-edit-overlay").style.display = "flex";
+        };
+
+        window.deleteAuditory = async (id) => {
+            if (!confirm("Видалити цю аудиторію?")) return;
+            try {
+                await apiRequest(`/auditory/${encodeURIComponent(id)}`, "DELETE");
+                loadAuditories();
+            } catch (e) {
+                alert(e.message);
+            }
+        };
+
+        window.closeAudModal = () => {
+            document.getElementById("aud-edit-overlay").style.display = "none";
+        };
+
+        window.saveAudEdit = async () => {
+            const id = document.getElementById("edit-aud-id").value;
+            const roomNumber = document.getElementById("edit-aud-roomNumber").value.trim();
+            const name = document.getElementById("edit-aud-name").value.trim();
+
+            if (!roomNumber) {
+                alert("Будь ласка, введіть номер аудиторії.");
+                return;
+            }
+
+            try {
+                if (id.startsWith("new_aud_")) {
+                    await apiRequest("/auditory", "POST", { roomNumber, name });
+                } else {
+                    await apiRequest(`/auditory/${encodeURIComponent(id)}`, "PATCH", {
+                        roomNumber,
+                        name,
+                    });
+                }
+                window.closeAudModal();
+                loadAuditories();
+            } catch (e) {
+                alert(e.message);
+            }
+        };
+
+        window.closeSwModal = () => {
+            document.getElementById("sw-edit-overlay").style.display = "none";
+        };
+
+        window.saveSwEdit = async () => {
+            const id = document.getElementById("edit-sw-id").value;
+            const name = document.getElementById("edit-sw-name").value.trim();
+            const version = document.getElementById("edit-sw-version").value.trim();
+
+            if (!name || !version) {
+                alert("Будь ласка, заповніть усі поля");
+                return;
+            }
+
+            try {
+                await apiRequest("/software", "POST", { id, name, version });
+                window.closeSwModal();
+                loadSoftware();
+            } catch (e) {
+                alert(e.message);
+            }
+        };
+
+        async function checkAdminAccess(user) {
+            try {
+                const profile = await apiRequest("/me");
+                if (profile.role !== "admin") {
+                    alert("Доступ заборонено: потрібні права адміністратора");
+                    window.location.href = "zero.html";
+                    return;
+                }
+
+                _currentAdminUid = profile.uid;
+                const token = await user.getIdToken();
+                setSession({
+                    login: profile.email,
+                    role: profile.role,
+                    name: profile.fullName || profile.email || "Адмін",
+                    uid: profile.uid,
+                    idToken: token,
+                });
+
+                renderAuthHeader({
+                    showThemeItem: false,
+                    showAdminLink: false,
+                    showMyBookings: false,
+                    onLogout: () => {
+                        window.location.href = "zero.html";
+                    },
+                });
+                loadUsers();
+            } catch (e) {
+                window.location.href = "auth.html";
+            }
+        }
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) checkAdminAccess(user);
+            else window.location.href = "auth.html";
+        });
+    </script>
+</body>
+</html>
