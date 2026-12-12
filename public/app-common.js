@@ -1,26 +1,4 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import {
-  getAuth,
-  signInWithPopup,
-  signOut,
-  GoogleAuthProvider,
-  onIdTokenChanged,
-  onAuthStateChanged,
-} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
-
-export const firebaseConfig = {
-  apiKey: "AIzaSyCeqQ1SePBPKEavzjdNsmfVYvgOLehEQUA",
-  authDomain: "labroom-system.firebaseapp.com",
-  projectId: "labroom-system",
-  appId: "1:709287231753:web:2d2a70c718b13f06c313d8",
-};
-
-export const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const provider = new GoogleAuthProvider();
-export { onAuthStateChanged };
-
-const SESSION_KEY = "clSession";
+const SESSION_KEY = "kefkSession";
 const THEME_KEY = "kefk-theme";
 
 const DAY_NAMES_UA = [
@@ -64,49 +42,36 @@ export function getSession() {
   }
 }
 
-export function setSession(u) {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(u));
+export function setSession(session) {
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
 }
 
 export function clearSession() {
   localStorage.removeItem(SESSION_KEY);
 }
 
-// Автоматичне оновлення ID-токена в локальній сесії
-onIdTokenChanged(auth, async (user) => {
-  const session = getSession();
-  if (user && session) {
-    try {
-      const token = await user.getIdToken();
-      session.idToken = token;
-      setSession(session);
-    } catch {
-      // ігноруємо тимчасові збої оновлення
-    }
+function formatApiError(payload, fallback) {
+  if (!payload || !payload.error) return fallback;
+  const { message, details } = payload.error;
+  if (Array.isArray(details) && details.length > 0) {
+    return `${message}: ${details.map((d) => d.message).join("; ")}`;
   }
-});
-
-export async function getFreshToken() {
-  if (auth.currentUser) {
-    const token = await auth.currentUser.getIdToken();
-    const session = getSession();
-    if (session && session.idToken !== token) {
-      session.idToken = token;
-      setSession(session);
-    }
-    return token;
-  }
-  const session = getSession();
-  return session?.idToken || null;
+  return message || fallback;
 }
 
-export async function apiFetch(path, { method = "GET", body = null } = {}) {
-  const token = await getFreshToken();
-  if (!token) {
+export async function apiFetch(
+  path,
+  { method = "GET", body = null, authRequired = true } = {}
+) {
+  const session = getSession();
+  if (authRequired && !session?.token) {
     throw new Error("Необхідно увійти в систему");
   }
 
-  const headers = { Authorization: `Bearer ${token}` };
+  const headers = {};
+  if (session?.token) {
+    headers.Authorization = `Bearer ${session.token}`;
+  }
   const options = { method, headers };
   if (body !== null) {
     headers["Content-Type"] = "application/json";
@@ -114,51 +79,66 @@ export async function apiFetch(path, { method = "GET", body = null } = {}) {
   }
 
   const res = await fetch(path, options);
-  const contentType = res.headers.get("content-type") || "";
 
-  if (contentType.includes("application/json")) {
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data.error || `Помилка сервера: ${res.status}`);
-    }
-    return data;
+  if (res.status === 204) {
+    return { data: null, meta: null };
   }
+
+  const contentType = res.headers.get("content-type") || "";
+  const payload = contentType.includes("application/json")
+    ? await res.json().catch(() => null)
+    : null;
 
   if (!res.ok) {
-    throw new Error(`Помилка сервера: ${res.status} ${res.statusText}`);
+    if (res.status === 401 && authRequired) {
+      clearSession();
+    }
+    throw new Error(
+      formatApiError(payload, `Помилка сервера: ${res.status} ${res.statusText}`)
+    );
   }
-  return null;
+
+  return payload || { data: null, meta: null };
 }
 
-export async function loginWithGoogle() {
-  const result = await signInWithPopup(auth, provider);
-  const token = await result.user.getIdToken();
-
-  const response = await fetch("/me", {
-    headers: { Authorization: `Bearer ${token}` },
+export async function loginWithPassword(email, password) {
+  const { data } = await apiFetch("/api/auth/login", {
+    method: "POST",
+    body: { email, password },
+    authRequired: false,
   });
 
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    await signOut(auth).catch(() => {});
-    clearSession();
-    throw new Error(data.error || "Доступ заборонено");
-  }
-
-  const sessionObj = {
-    login: data.email,
-    role: data.role,
-    name: data.fullName || data.email || "Користувач",
-    uid: data.uid,
-    idToken: token,
+  const session = {
+    token: data.token,
+    id: data.user.id,
+    email: data.user.email,
+    name: data.user.fullName,
+    role: data.user.role,
   };
-  setSession(sessionObj);
-  return { profile: data, session: sessionObj, token };
+  setSession(session);
+  return { user: data.user, session };
 }
 
-export async function logoutUser() {
+export async function registerWithPassword(fullName, email, password) {
+  const { data } = await apiFetch("/api/auth/register", {
+    method: "POST",
+    body: { fullName, email, password },
+    authRequired: false,
+  });
+
+  const session = {
+    token: data.token,
+    id: data.user.id,
+    email: data.user.email,
+    name: data.user.fullName,
+    role: data.user.role,
+  };
+  setSession(session);
+  return { user: data.user, session };
+}
+
+export function logoutUser() {
   clearSession();
-  await signOut(auth).catch(() => {});
 }
 
 // --- ТЕМА ---
@@ -184,7 +164,7 @@ export function initTheme() {
   }
 }
 
-// --- ШАПКА ПРОФІЛЮ / ДРОПДАУН ---
+// --- ШАПКА ПРОФІЛЮ ---
 let _outsideDropdownHandler = null;
 
 export function renderAuthHeader({
@@ -208,7 +188,7 @@ export function renderAuthHeader({
   }
 
   if (session) {
-    const displayName = session.name || "Користувач";
+    const displayName = session.name || session.email || "Користувач";
     btn.className = "home-avatar-btn";
     btn.innerHTML = `
       <span class="home-avatar-letter">${escapeHtml(displayName.charAt(0).toUpperCase())}</span>
@@ -218,17 +198,13 @@ export function renderAuthHeader({
       </svg>`;
     btn.title = displayName;
 
-    const canSeeBookings =
-      showMyBookings &&
-      (session.role === "teacher" || session.role === "admin");
-
     const drop = document.createElement("div");
     drop.id = "userDropdown";
     drop.className = "user-dropdown";
     drop.innerHTML = `
       <div class="user-dropdown-info">
         <div class="user-dropdown-name">${escapeHtml(displayName)}</div>
-        <div class="user-dropdown-login">${escapeHtml(session.login || "")}</div>
+        <div class="user-dropdown-login">${escapeHtml(session.email || "")}</div>
       </div>
       ${
         showThemeItem
@@ -255,7 +231,7 @@ export function renderAuthHeader({
           : ""
       }
       ${
-        canSeeBookings
+        showMyBookings
           ? `<button class="user-dropdown-item" id="dropMyBookings">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
               Мої записи
@@ -290,8 +266,8 @@ export function renderAuthHeader({
       };
     }
 
-    drop.querySelector("#dropLogout").onclick = async () => {
-      await logoutUser();
+    drop.querySelector("#dropLogout").onclick = () => {
+      logoutUser();
       if (onLogout) onLogout();
       else location.reload();
     };
@@ -316,6 +292,80 @@ export function renderAuthHeader({
   }
 }
 
+// --- ІНІЦІАЛІЗАЦІЯ МОДАЛКИ ВХОДУ / РЕЄСТРАЦІЇ ---
+export function bindAuthModal({ onSuccess } = {}) {
+  let mode = "login";
+  const overlay = document.getElementById("loginOverlay");
+  const titleEl = document.getElementById("authModalTitle");
+  const nameWrap = document.getElementById("authNameWrap");
+  const nameInput = document.getElementById("authFullName");
+  const emailInput = document.getElementById("authEmail");
+  const passInput = document.getElementById("authPassword");
+  const submitBtn = document.getElementById("authSubmitBtn");
+  const switchBtn = document.getElementById("authSwitchBtn");
+  const errEl = document.getElementById("loginError");
+
+  if (!overlay || !submitBtn) return;
+
+  function setMode(nextMode) {
+    mode = nextMode;
+    errEl.style.display = "none";
+    if (mode === "register") {
+      titleEl.textContent = "Реєстрація";
+      nameWrap.style.display = "flex";
+      submitBtn.textContent = "Зареєструватися";
+      switchBtn.textContent = "Вже маєте акаунт? Увійти";
+    } else {
+      titleEl.textContent = "Вхід до системи";
+      nameWrap.style.display = "none";
+      submitBtn.textContent = "Увійти";
+      switchBtn.textContent = "Немає акаунту? Зареєструватися";
+    }
+  }
+
+  window.openLogin = () => {
+    setMode("login");
+    overlay.style.display = "flex";
+    setTimeout(() => emailInput?.focus(), 40);
+  };
+
+  window.closeLogin = () => {
+    overlay.style.display = "none";
+    errEl.style.display = "none";
+  };
+
+  switchBtn.onclick = (e) => {
+    e.preventDefault();
+    setMode(mode === "login" ? "register" : "login");
+  };
+
+  async function handleSubmit() {
+    errEl.style.display = "none";
+    const email = emailInput.value.trim();
+    const password = passInput.value;
+    const fullName = nameInput ? nameInput.value.trim() : "";
+
+    try {
+      const result =
+        mode === "register"
+          ? await registerWithPassword(fullName, email, password)
+          : await loginWithPassword(email, password);
+      window.closeLogin();
+      passInput.value = "";
+      if (onSuccess) await onSuccess(result);
+    } catch (e) {
+      errEl.textContent = e.message;
+      errEl.style.display = "block";
+    }
+  }
+
+  window.submitLogin = handleSubmit;
+  submitBtn.onclick = handleSubmit;
+  passInput.onkeydown = (e) => {
+    if (e.key === "Enter") handleSubmit();
+  };
+}
+
 // --- МОДАЛКА "МОЇ ЗАПИСИ" ---
 function formatBookingsCount(n) {
   return `${n} ${n === 1 ? "запис" : n >= 2 && n <= 4 ? "записи" : "записів"}`;
@@ -336,9 +386,14 @@ export async function openMyBookingsModal({ onLoginRequired, onDeleted } = {}) {
   const overlay = document.getElementById("myBookingsOverlay");
   if (!listEl || !countEl || !overlay) return;
 
-  let allBookings = [];
+  let records = [];
   try {
-    allBookings = await apiFetch("/records");
+    const query =
+      session.role === "admin"
+        ? `/api/records?limit=100&sort=date&userId=${encodeURIComponent(session.id)}`
+        : "/api/records?limit=100&sort=date";
+    const res = await apiFetch(query);
+    records = res.data || [];
   } catch (e) {
     listEl.innerHTML = `<p class="mb-empty">${escapeHtml(e.message)}</p>`;
     countEl.textContent = "0 записів";
@@ -346,13 +401,11 @@ export async function openMyBookingsModal({ onLoginRequired, onDeleted } = {}) {
     return;
   }
 
-  const mine = allBookings
-    .filter((b) => b.userId === session.uid)
-    .sort(
-      (a, b) =>
-        String(a.data).localeCompare(String(b.data)) ||
-        Number(a.number) - Number(b.number)
-    );
+  const mine = [...records].sort(
+    (a, b) =>
+      String(a.date).localeCompare(String(b.date)) ||
+      Number(a.pairNumber) - Number(b.pairNumber)
+  );
 
   countEl.textContent = formatBookingsCount(mine.length);
   listEl.innerHTML = "";
@@ -361,8 +414,9 @@ export async function openMyBookingsModal({ onLoginRequired, onDeleted } = {}) {
     listEl.innerHTML = '<p class="mb-empty">У вас ще немає бронювань</p>';
   } else {
     mine.forEach((b) => {
-      const d = new Date(b.data + "T00:00:00");
+      const d = new Date(b.date + "T00:00:00");
       const dateLabel = `${DAY_NAMES_UA[d.getDay()]}, ${d.getDate()} ${MONTH_UA_GEN[d.getMonth()]} ${d.getFullYear()} р.`;
+      const roomNum = b.auditory?.roomNumber || b.auditoryId;
 
       const item = document.createElement("div");
       item.className = "mb-item";
@@ -372,10 +426,10 @@ export async function openMyBookingsModal({ onLoginRequired, onDeleted } = {}) {
         `<div class="mb-meta">` +
         `<span class="mb-pair">` +
         `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>` +
-        `${escapeHtml(b.number)} пара</span>` +
+        `${escapeHtml(b.pairNumber)} пара</span>` +
         `<span class="mb-room">` +
         `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>` +
-        `Ауд. ${escapeHtml(b.auditoryId)}</span>` +
+        `Ауд. ${escapeHtml(roomNum)}</span>` +
         `</div></div>` +
         `<button class="mb-delete-btn" title="Видалити">` +
         `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>` +
@@ -383,7 +437,7 @@ export async function openMyBookingsModal({ onLoginRequired, onDeleted } = {}) {
 
       item.querySelector(".mb-delete-btn").addEventListener("click", async () => {
         try {
-          await apiFetch("/records/" + encodeURIComponent(b.id), {
+          await apiFetch("/api/records/" + encodeURIComponent(b.id), {
             method: "DELETE",
           });
         } catch (err) {

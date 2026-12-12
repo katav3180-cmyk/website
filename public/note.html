@@ -37,9 +37,7 @@
 </header>
 
 <!-- ═══ ТАБЛИЦЯ (центр, скрол) ═══ -->
-<div class="wrapper" id="wrapper">
-  <!-- Сюди динамічно додаються .month-block і .month-sep -->
-</div>
+<div class="wrapper" id="wrapper"></div>
 
 <!-- ═══ НИЖНЯ ПАНЕЛЬ ═══ -->
 <footer class="note-footer">
@@ -47,19 +45,6 @@
     Підтвердити бронювання
   </button>
 </footer>
-
-<!-- ═══ МОДАЛКА ВИБОРУ ВИКЛАДАЧА (АДМІН) ═══ -->
-<div id="adminTeacherOverlay" class="login-overlay" onclick="if(event.target===this)this.style.display='none'">
-  <div class="login-modal" style="max-width: 400px;">
-    <button class="login-close" onclick="document.getElementById('adminTeacherOverlay').style.display='none'">&#x2715;</button>
-    <h2 style="font-size: 20px; margin-bottom: 10px;">Для кого бронювання?</h2>
-    <div class="login-field">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-      <input type="text" id="teacherSearch" placeholder="Пошук викладача..." autocomplete="off" oninput="filterTeachers(this.value)">
-    </div>
-    <div id="teacherList" class="teacher-select-list"></div>
-  </div>
-</div>
 
 <!-- ═══ ПОПАП ПЗ ═══ -->
 <div id="sw-popup" class="sw-popup-overlay" onclick="if(event.target===this)this.style.display='none'">
@@ -76,18 +61,25 @@
   </div>
 </div>
 
-<!-- ═══ МОДАЛКА ВХОДУ ═══ -->
+<!-- ═══ МОДАЛКА ВХОДУ / РЕЄСТРАЦІЇ ═══ -->
 <div id="loginOverlay" class="login-overlay" onclick="if(event.target===this)closeLogin()">
   <div class="login-modal">
     <button class="login-close" onclick="closeLogin()">&#x2715;</button>
-    <h2>Вхід до системи</h2>
-    <p style="text-align: center; color: var(--text-muted); margin-bottom: 20px;">Увійдіть через ваш корпоративний акаунт <b>@kadet.ukr.education</b></p>
-    <button class="login-submit-btn" onclick="submitLogin()" style="display: flex; align-items: center; justify-content: center; gap: 10px;">
-      <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.66l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
-      Увійти через Google
-    </button>
+    <h2 id="authModalTitle">Вхід до системи</h2>
+    <div class="login-field" id="authNameWrap" style="display:none;">
+      <input type="text" id="authFullName" placeholder="ПІБ (наприклад, Петренко Юлія)" autocomplete="name" />
+    </div>
+    <div class="login-field">
+      <input type="email" id="authEmail" placeholder="Email" autocomplete="email" />
+    </div>
+    <div class="login-field">
+      <input type="password" id="authPassword" placeholder="Пароль (мін. 8 символів)" autocomplete="current-password" />
+    </div>
+    <button class="login-submit-btn" id="authSubmitBtn">Увійти</button>
     <p id="loginError" class="login-error-msg" style="display:none"></p>
-    <p class="login-hint" style="margin-top: 20px;">Якщо у вас виникли проблеми з доступом, зверніться до системного адміністратора</p>
+    <p class="login-hint" style="margin-top: 14px;">
+      <a href="#" id="authSwitchBtn" style="color: var(--accent); font-weight: 600; text-decoration: none;">Немає акаунту? Зареєструватися</a>
+    </p>
   </div>
 </div>
 
@@ -165,10 +157,10 @@
 <script type="module">
 import {
   getSession,
-  loginWithGoogle,
   apiFetch,
   initTheme,
   renderAuthHeader,
+  bindAuthModal,
   openMyBookingsModal,
   closeMyBookingsModal,
   escapeHtml,
@@ -176,22 +168,12 @@ import {
 
 initTheme();
 
-window.openLogin = function () {
-  document.getElementById("loginOverlay").style.display = "flex";
-};
-
-window.closeLogin = function () {
-  document.getElementById("loginOverlay").style.display = "none";
-  document.getElementById("loginError").style.display = "none";
-};
-
 window.openMyBookings = function () {
   openMyBookingsModal({
     onLoginRequired: window.openLogin,
     onDeleted: () => initGrid(),
   });
 };
-
 window.closeMyBookings = closeMyBookingsModal;
 
 function refreshHeader() {
@@ -201,115 +183,49 @@ function refreshHeader() {
   });
 }
 
-window.submitLogin = async function () {
-  const errEl = document.getElementById("loginError");
-  errEl.style.display = "none";
-  try {
-    const { profile } = await loginWithGoogle();
-    if (profile.role === "pending") {
-      window.location.href = "auth.html";
-      return;
-    }
-    window.closeLogin();
+bindAuthModal({
+  onSuccess: async () => {
     refreshHeader();
-    await loadSoftware();
-  } catch (e) {
-    errEl.textContent = "Помилка входу: " + e.message;
-    errEl.style.display = "block";
-  }
-};
+    await loadAuditories();
+  },
+});
 
 refreshHeader();
 
 const ROW_H = 110;
 const COL_W = 148;
-let _allTeachers = [];
 
-async function openAdminTeacherModal() {
+let ROOMS = []; // [{ id, roomNumber, name }]
+let SOFTWARE = {}; // { [roomNumber]: string[] }
+
+async function loadAuditories() {
   const session = getSession();
-  if (!session || session.role !== "admin") return;
-
-  try {
-    const users = await apiFetch("/users");
-    _allTeachers = users.filter((u) => u.role === "teacher" || u.role === "admin");
-    renderTeacherList(_allTeachers);
-    document.getElementById("teacherSearch").value = "";
-    document.getElementById("adminTeacherOverlay").style.display = "flex";
-    document.getElementById("teacherSearch").focus();
-  } catch (e) {
-    alert(e.message || "Не вдалося завантажити список викладачів");
-  }
-}
-
-function renderTeacherList(list) {
-  const container = document.getElementById("teacherList");
-  container.innerHTML = "";
-  if (!list.length) {
-    container.innerHTML =
-      '<p style="text-align:center; padding:20px; color:var(--text-muted)">Викладачів не знайдено</p>';
-    return;
-  }
-  list.forEach((t) => {
-    const option = document.createElement("div");
-    option.className = "teacher-option";
-    option.innerHTML =
-      `${escapeHtml(t.fullName || t.email)} ` +
-      `<small style="display:block; font-weight:400; color:var(--text-muted)">${escapeHtml(t.email)}</small>`;
-    option.addEventListener("click", () => {
-      document.getElementById("adminTeacherOverlay").style.display = "none";
-      window._targetAdminTeacher = { uid: t.uid, name: t.fullName || t.email };
-      performBooking();
-    });
-    container.appendChild(option);
-  });
-}
-
-window.filterTeachers = function (query) {
-  const q = query.toLowerCase().trim();
-  const filtered = _allTeachers.filter(
-    (t) =>
-      String(t.fullName || "").toLowerCase().includes(q) ||
-      String(t.email || "").toLowerCase().includes(q)
-  );
-  renderTeacherList(filtered);
-};
-
-let ROOMS = [];
-let SOFTWARE = {};
-
-async function loadSoftware() {
-  const session = getSession();
-  if (!session || session.role === "pending") {
+  if (!session) {
     ROOMS = [];
     SOFTWARE = {};
     await initGrid();
     return;
   }
   try {
-    const [swData, audData] = await Promise.all([
-      apiFetch("/software"),
-      apiFetch("/auditory"),
-    ]);
+    const res = await apiFetch("/api/auditories?limit=100&sort=roomNumber");
+    const audData = res.data || [];
 
-    const swMap = swData.reduce((acc, s) => {
-      acc[s.id] = `${s.name} ${s.version || ""}`.trim();
-      return acc;
-    }, {});
-
-    ROOMS = audData
-      .map((a) => String(a.roomNumber))
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    ROOMS = [...audData]
+      .sort((a, b) =>
+        String(a.roomNumber).localeCompare(String(b.roomNumber), undefined, { numeric: true })
+      )
+      .map((a) => ({ id: a.id, roomNumber: String(a.roomNumber), name: a.name || "" }));
 
     SOFTWARE = audData.reduce((acc, a) => {
-      acc[String(a.roomNumber)] = (a.softwareIds || [])
-        .map((id) => swMap[id])
-        .filter(Boolean);
+      acc[String(a.roomNumber)] = (a.software || []).map(
+        (s) => `${s.name} ${s.version || ""}`.trim()
+      );
       return acc;
     }, {});
 
     await initGrid();
   } catch (e) {
-    console.error("Error loading software", e);
+    console.error("Error loading auditories", e);
     renderEmptyWrapper("Не вдалося завантажити дані. Спробуйте увійти повторно.", true);
   }
 }
@@ -345,38 +261,43 @@ function getDays(year, month) {
 }
 
 const selectedSlots = new Map();
-let cachedBookings = [];
+let cachedSchedule = [];
 
-async function loadBookings() {
+async function loadSchedule() {
   const session = getSession();
-  if (!session || session.role === "pending") {
-    cachedBookings = [];
+  if (!session) {
+    cachedSchedule = [];
     return;
   }
   try {
-    cachedBookings = await apiFetch("/records");
-  } catch (e) {
-    cachedBookings = [];
+    const res = await apiFetch("/api/records/schedule");
+    cachedSchedule = res.data || [];
+  } catch {
+    cachedSchedule = [];
   }
 }
 
-function slotKey(dateStr, room, pairIdx) {
-  return `${dateStr}|${room}|${pairIdx}`;
+function slotKey(dateStr, auditoryId, pairIdx) {
+  return `${dateStr}|${auditoryId}|${pairIdx}`;
 }
 
-function toggleSlot(btn, dateStr, room, pairIdx) {
-  const session = getSession();
-  if (!session) {
+function toggleSlot(btn, dateStr, roomObj, pairIdx) {
+  if (!getSession()) {
     window.openLogin();
     return;
   }
 
-  const key = slotKey(dateStr, room, pairIdx);
+  const key = slotKey(dateStr, roomObj.id, pairIdx);
   if (selectedSlots.has(key)) {
     selectedSlots.delete(key);
     btn.classList.remove("active");
   } else {
-    selectedSlots.set(key, { dateStr, room, pairIdx });
+    selectedSlots.set(key, {
+      dateStr,
+      auditoryId: roomObj.id,
+      roomNumber: roomObj.roomNumber,
+      pairIdx,
+    });
     btn.classList.add("active");
   }
   updateConfirmBtn();
@@ -390,7 +311,7 @@ function updateConfirmBtn() {
     count > 0 ? `Підтвердити бронювання (${count})` : "Підтвердити бронювання";
 }
 
-function renderEmptyWrapper(message, showLoginBtn = false, linkHref = null, linkText = null) {
+function renderEmptyWrapper(message, showLoginBtn = false) {
   const wrapper = document.getElementById("wrapper");
   wrapper.innerHTML = "";
   const box = document.createElement("div");
@@ -403,16 +324,9 @@ function renderEmptyWrapper(message, showLoginBtn = false, linkHref = null, link
     b.className = "login-submit-btn";
     b.style.width = "auto";
     b.style.padding = "12px 24px";
-    b.textContent = "Увійти через Google";
+    b.textContent = "Увійти або зареєструватися";
     b.onclick = () => window.openLogin();
     box.appendChild(b);
-  } else if (linkHref && linkText) {
-    const a = document.createElement("a");
-    a.href = linkHref;
-    a.className = "login-submit-btn";
-    a.style.cssText = "width:auto; padding:12px 24px; text-decoration:none; display:inline-block;";
-    a.textContent = linkText;
-    box.appendChild(a);
   }
 
   wrapper.appendChild(box);
@@ -420,9 +334,6 @@ function renderEmptyWrapper(message, showLoginBtn = false, linkHref = null, link
     `${MONTH_NAMES[current.getMonth()]} ${current.getFullYear()}`;
 }
 
-// ═══════════════════════════════════════════════════════════
-//  БУДУЄ DESKTOP ВИГЛЯД
-// ═══════════════════════════════════════════════════════════
 function buildMonthBlock(year, month) {
   const days = getDays(year, month);
   if (!days.length) return null;
@@ -451,7 +362,7 @@ function buildMonthBlock(year, month) {
     block.appendChild(h);
   });
 
-  ROOMS.forEach((room) => {
+  ROOMS.forEach((roomObj) => {
     days.forEach((day) => {
       const cell = document.createElement("div");
       cell.className = "cell" + (day.dow === 5 ? " week-end" : "");
@@ -463,13 +374,13 @@ function buildMonthBlock(year, month) {
       const lbl = document.createElement("div");
       lbl.className = "room-label";
       const rn = document.createElement("span");
-      rn.innerText = room;
+      rn.innerText = roomObj.roomNumber;
       const sw = document.createElement("button");
       sw.className = "sw-btn";
       sw.innerText = "ПЗ";
       sw.onclick = (e) => {
         e.stopPropagation();
-        showSoftware(room);
+        showSoftware(roomObj.roomNumber);
       };
       lbl.appendChild(rn);
       lbl.appendChild(sw);
@@ -477,28 +388,28 @@ function buildMonthBlock(year, month) {
       const slots = document.createElement("div");
       slots.className = "slots";
       for (let i = 0; i < 4; i++) {
-        const key = slotKey(day.dateStr, room, i);
-        const booking = cachedBookings.find(
+        const key = slotKey(day.dateStr, roomObj.id, i);
+        const booking = cachedSchedule.find(
           (b) =>
-            b.data === day.dateStr &&
-            String(b.auditoryId) === String(room) &&
-            String(b.number) === String(i + 1)
+            b.date === day.dateStr &&
+            String(b.auditoryId) === String(roomObj.id) &&
+            Number(b.pairNumber) === i + 1
         );
 
         if (booking) {
           const booked = document.createElement("div");
           booked.className = "slot-booked";
-          booked.title = `Заброньовано: ${booking.userName || "Інформація відсутня"}`;
+          booked.title = `Заброньовано: ${booking.userName || "Користувач"}`;
           booked.style.cursor = "pointer";
           booked.onclick = () =>
             alert(`Цю пару забронював(ла): ${booking.userName || "невідомий користувач"}`);
-          booked.innerHTML = `<div class="slot-lock"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><div class="slot-num">${i + 1}</div>`;
+          booked.innerHTML = `<div class="slot-lock"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div><div class="slot-num">${i + 1}</div>`;
           slots.appendChild(booked);
         } else {
           const btn = document.createElement("button");
           btn.innerText = i + 1;
           if (selectedSlots.has(key)) btn.classList.add("active");
-          btn.onclick = () => toggleSlot(btn, day.dateStr, room, i);
+          btn.onclick = () => toggleSlot(btn, day.dateStr, roomObj, i);
           slots.appendChild(btn);
         }
       }
@@ -512,9 +423,6 @@ function buildMonthBlock(year, month) {
   return block;
 }
 
-// ═══════════════════════════════════════════════════════════
-//  БУДУЄ МОБІЛЬНИЙ ВИГЛЯД
-// ═══════════════════════════════════════════════════════════
 function buildMobileMonth(year, month) {
   const days = getDays(year, month);
   if (!days.length) return null;
@@ -550,20 +458,20 @@ function buildMobileMonth(year, month) {
     });
     col.appendChild(head);
 
-    ROOMS.forEach((room) => {
+    ROOMS.forEach((roomObj) => {
       const card = document.createElement("div");
       card.className = "mob-room-card";
 
       const roomRow = document.createElement("div");
       roomRow.className = "mob-room-row";
-      roomRow.innerHTML = `<div class="mob-room-name">Ауд. ${escapeHtml(room)}</div>`;
+      roomRow.innerHTML = `<div class="mob-room-name">Ауд. ${escapeHtml(roomObj.roomNumber)}</div>`;
 
       const swBtn = document.createElement("button");
       swBtn.className = "sw-btn";
       swBtn.textContent = "ПЗ";
       swBtn.onclick = (e) => {
         e.stopPropagation();
-        showSoftware(room);
+        showSoftware(roomObj.roomNumber);
       };
       roomRow.appendChild(swBtn);
       card.appendChild(roomRow);
@@ -572,19 +480,19 @@ function buildMobileMonth(year, month) {
       grid.className = "mob-pairs-grid";
 
       for (let i = 0; i < 4; i++) {
-        const key = slotKey(day.dateStr, room, i);
-        const booking = cachedBookings.find(
+        const key = slotKey(day.dateStr, roomObj.id, i);
+        const booking = cachedSchedule.find(
           (b) =>
-            b.data === day.dateStr &&
-            String(b.auditoryId) === String(room) &&
-            String(b.number) === String(i + 1)
+            b.date === day.dateStr &&
+            String(b.auditoryId) === String(roomObj.id) &&
+            Number(b.pairNumber) === i + 1
         );
 
         if (booking) {
           const shortTeacher = (booking.userName || "").trim().split(/\s+/)[0] || "";
           const bDiv = document.createElement("div");
           bDiv.className = "mob-pair-btn mob-pair-booked";
-          bDiv.onclick = () => alert(`Заброньовано: ${booking.userName || "Викладач"}`);
+          bDiv.onclick = () => alert(`Заброньовано: ${booking.userName || "Користувач"}`);
           bDiv.innerHTML =
             `<div class="mob-slot-lock"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> ${i + 1}</div>` +
             `<div class="mob-slot-teacher">${escapeHtml(shortTeacher)}</div>`;
@@ -594,7 +502,7 @@ function buildMobileMonth(year, month) {
           btn.className = "mob-pair-btn";
           btn.textContent = `${i + 1} пара`;
           if (selectedSlots.has(key)) btn.classList.add("active");
-          btn.onclick = () => toggleSlot(btn, day.dateStr, room, i);
+          btn.onclick = () => toggleSlot(btn, day.dateStr, roomObj, i);
           grid.appendChild(btn);
         }
       }
@@ -650,20 +558,10 @@ function isMobile() {
 }
 
 async function initGrid() {
-  const session = getSession();
-  if (!session) {
+  if (!getSession()) {
     renderEmptyWrapper(
-      "Увійдіть через корпоративний акаунт @kadet.ukr.education, щоб переглядати розклад та бронювати аудиторії.",
+      "Увійдіть до системи, щоб переглядати розклад та бронювати аудиторії.",
       true
-    );
-    return;
-  }
-  if (session.role === "pending") {
-    renderEmptyWrapper(
-      "Ваш акаунт очікує підтвердження адміністратором.",
-      false,
-      "auth.html",
-      "Перевірити статус заявки"
     );
     return;
   }
@@ -672,7 +570,7 @@ async function initGrid() {
     return;
   }
 
-  await loadBookings();
+  await loadSchedule();
   const wrapper = document.getElementById("wrapper");
   wrapper.innerHTML = "";
   loadedMonths = [];
@@ -767,7 +665,6 @@ wrapper.addEventListener("mousemove", (e) => {
   wrapper.scrollLeft = scrollLeft - (e.pageX - wrapper.offsetLeft - startX) * 1.5;
 });
 
-// Мобільне перемикання днів кнопками ‹ / › у шапці дня
 function stepMobileDay(dir) {
   let cols = Array.from(wrapper.querySelectorAll(".mob-col"));
   if (!cols.length) return;
@@ -802,12 +699,7 @@ function stepMobileDay(dir) {
   }
 }
 
-// Захист від випадкового горизонтального свайпу при вертикальному скролі на мобільному
-let _touchStartX = 0;
-let _touchStartY = 0;
-let _touchAxis = null;
-let _touchCol = null;
-
+let _touchStartX = 0, _touchStartY = 0, _touchAxis = null, _touchCol = null;
 wrapper.addEventListener(
   "touchstart",
   (e) => {
@@ -821,16 +713,13 @@ wrapper.addEventListener(
   },
   { passive: true }
 );
-
 wrapper.addEventListener(
   "touchmove",
   (e) => {
     if (!isMobile() || e.touches.length !== 1) return;
     const dx = Math.abs(e.touches[0].clientX - _touchStartX);
     const dy = Math.abs(e.touches[0].clientY - _touchStartY);
-
     if (!_touchAxis && (dx > 8 || dy > 8)) {
-      // Перевага вертикальному скролу, щоб швидкий рух вниз не гортав дні
       if (dy >= dx * 0.75) {
         _touchAxis = "y";
         wrapper.classList.add("lock-x");
@@ -842,7 +731,6 @@ wrapper.addEventListener(
   },
   { passive: true }
 );
-
 function resetTouchLock() {
   _touchAxis = null;
   wrapper.classList.remove("lock-x");
@@ -851,18 +739,14 @@ function resetTouchLock() {
     _touchCol = null;
   }
 }
-
 wrapper.addEventListener("touchend", resetTouchLock, { passive: true });
 wrapper.addEventListener("touchcancel", resetTouchLock, { passive: true });
 
-// ═══════════════════════════════════════════════════════════
-//  ПЗ ПОПАП
-// ═══════════════════════════════════════════════════════════
+// --- ПЗ попап ---
 let currentSwList = [];
-
-function showSoftware(room) {
-  currentSwList = SOFTWARE[room] || [];
-  document.getElementById("sw-popup-title").textContent = `ПЗ — Аудиторія ${room}`;
+function showSoftware(roomNumber) {
+  currentSwList = SOFTWARE[roomNumber] || [];
+  document.getElementById("sw-popup-title").textContent = `ПЗ — Аудиторія ${roomNumber}`;
   document.getElementById("sw-search-input").value = "";
   renderSoftwareList(currentSwList);
   document.getElementById("sw-popup").style.display = "flex";
@@ -883,62 +767,40 @@ window.filterSoftware = function (query) {
     renderSoftwareList(currentSwList);
     return;
   }
-  const filtered = currentSwList.filter((s) => s.toLowerCase().includes(q));
-  renderSoftwareList(filtered);
+  renderSoftwareList(currentSwList.filter((s) => s.toLowerCase().includes(q)));
 };
 
-// ═══════════════════════════════════════════════════════════
-//  ПІДТВЕРДЖЕННЯ БРОНЮВАННЯ
-// ═══════════════════════════════════════════════════════════
-document.getElementById("confirmBtn").addEventListener("click", () => {
-  const session = getSession();
-  if (!session) {
+// --- Підтвердження бронювання ---
+document.getElementById("confirmBtn").addEventListener("click", async () => {
+  if (!getSession()) {
     window.openLogin();
     return;
   }
-  if (session.role === "admin") {
-    openAdminTeacherModal();
-  } else {
-    performBooking();
-  }
-});
-
-async function performBooking() {
-  const session = getSession();
-  const target = window._targetAdminTeacher || null;
   const newBookings = [];
   const errors = [];
 
   for (const [, slot] of selectedSlots) {
-    const recordId = "rec_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
-    const recordData = {
-      id: recordId,
-      data: slot.dateStr,
-      number: (slot.pairIdx + 1).toString(),
-      auditoryId: slot.room,
-    };
-
-    if (target) {
-      recordData.targetUserId = target.uid;
-      recordData.targetUserName = target.name;
-    }
-
     try {
-      await apiFetch("/records", { method: "POST", body: recordData });
+      await apiFetch("/api/records", {
+        method: "POST",
+        body: {
+          date: slot.dateStr,
+          pairNumber: slot.pairIdx + 1,
+          auditoryId: slot.auditoryId,
+        },
+      });
       newBookings.push({
-        ...recordData,
-        room: slot.room,
-        pairName: PAIR_NAMES[slot.pairIdx],
         date: slot.dateStr,
-        userName: target ? target.name : session.name,
+        pairNumber: slot.pairIdx + 1,
+        pairName: PAIR_NAMES[slot.pairIdx],
+        roomNumber: slot.roomNumber,
       });
     } catch (e) {
-      errors.push(e.message || `Помилка бронювання ауд. ${slot.room}`);
+      errors.push(e.message || `Помилка бронювання ауд. ${slot.roomNumber}`);
     }
   }
 
   selectedSlots.clear();
-  window._targetAdminTeacher = null;
   updateConfirmBtn();
   await initGrid();
 
@@ -948,17 +810,16 @@ async function performBooking() {
   if (newBookings.length) {
     showBookingSuccess(newBookings);
   }
-}
+});
 
 function showBookingSuccess(bookings) {
   const count = bookings.length;
   document.getElementById("bookingSuccessCount").textContent = `${count} ${pairWord(count)}`;
-
   const listEl = document.getElementById("bookingSuccessList");
   listEl.innerHTML = "";
 
   const sorted = [...bookings].sort(
-    (a, b) => a.date.localeCompare(b.date) || Number(a.number) - Number(b.number)
+    (a, b) => a.date.localeCompare(b.date) || a.pairNumber - b.pairNumber
   );
 
   sorted.forEach((b) => {
@@ -974,7 +835,7 @@ function showBookingSuccess(bookings) {
       `<span class="bs-item-pair">• ${escapeHtml(b.pairName)}</span>` +
       `<span class="bs-item-room">` +
       `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>` +
-      `Ауд. ${escapeHtml(b.room)}` +
+      `Ауд. ${escapeHtml(b.roomNumber)}` +
       `</span>` +
       `</div>`;
     listEl.appendChild(item);
@@ -983,10 +844,9 @@ function showBookingSuccess(bookings) {
   document.getElementById("bookingSuccessOverlay").style.display = "flex";
 }
 
-function closeBookingSuccess() {
+window.closeBookingSuccess = function () {
   document.getElementById("bookingSuccessOverlay").style.display = "none";
-}
-window.closeBookingSuccess = closeBookingSuccess;
+};
 
 function pairWord(n) {
   if (n === 1) return "пару";
@@ -994,21 +854,16 @@ function pairWord(n) {
   return "пар";
 }
 
-// ═══════════════════════════════════════════════════════════
-//  MONTH PICKER
-// ═══════════════════════════════════════════════════════════
+// --- Month Picker ---
 let mpYear = current.getFullYear();
-
 window.openMonthPicker = function () {
   mpYear = current.getFullYear();
   renderMonthPicker();
   document.getElementById("monthPickerOverlay").style.display = "flex";
 };
-
 window.closeMonthPicker = function () {
   document.getElementById("monthPickerOverlay").style.display = "none";
 };
-
 function renderMonthPicker() {
   document.getElementById("mpYear").textContent = mpYear;
   const grid = document.getElementById("mpGrid");
@@ -1017,8 +872,7 @@ function renderMonthPicker() {
     const btn = document.createElement("button");
     btn.className = "mp-month-btn";
     btn.textContent = name;
-    const isActive = mpYear === current.getFullYear() && idx === current.getMonth();
-    if (isActive) btn.classList.add("active");
+    if (mpYear === current.getFullYear() && idx === current.getMonth()) btn.classList.add("active");
     btn.onclick = () => {
       current = new Date(mpYear, idx, 1);
       window.closeMonthPicker();
@@ -1027,145 +881,89 @@ function renderMonthPicker() {
     grid.appendChild(btn);
   });
 }
-
 window.goToToday = function () {
   current = new Date();
   current.setDate(1);
   window.closeMonthPicker();
   initGrid();
 };
+document.getElementById("mpPrevYear").addEventListener("click", () => { mpYear--; renderMonthPicker(); });
+document.getElementById("mpNextYear").addEventListener("click", () => { mpYear++; renderMonthPicker(); });
 
-document.getElementById("mpPrevYear").addEventListener("click", () => {
-  mpYear--;
-  renderMonthPicker();
-});
-document.getElementById("mpNextYear").addEventListener("click", () => {
-  mpYear++;
-  renderMonthPicker();
-});
-
-// ═══════════════════════════════════════════════════════════
-//  ДЕСКТОП CALENDAR POPUP
-// ═══════════════════════════════════════════════════════════
+// --- Desktop Calendar Popup ---
 let _deskCalYear, _deskCalMonth;
-
 function scrollDesktopToDateInBlock(targetBlock, dateStr) {
   const headers = Array.from(targetBlock.querySelectorAll(".header[data-date]"));
   if (!headers.length) return;
   let targetHeader = headers.find((h) => h.dataset.date === dateStr);
   if (!targetHeader) {
-    // Якщо обрано вихідний — скролимо до найближчого будніго дня
     targetHeader = headers.find((h) => h.dataset.date >= dateStr) || headers[headers.length - 1];
   }
   const scrollTo =
-    targetBlock.offsetLeft +
-    targetHeader.offsetLeft -
-    wrapper.clientWidth / 2 +
-    targetHeader.offsetWidth / 2;
+    targetBlock.offsetLeft + targetHeader.offsetLeft - wrapper.clientWidth / 2 + targetHeader.offsetWidth / 2;
   wrapper.scrollTo({ left: Math.max(0, scrollTo), behavior: "smooth" });
 }
-
 function openDesktopDayPicker(year, month, anchorEl) {
   _deskCalYear = year;
   _deskCalMonth = month;
-
   renderDeskCal(year, month);
-
   const popup = document.getElementById("deskCalPopup");
   popup.style.display = "block";
-
   const rect = anchorEl.getBoundingClientRect();
-  const popupW = 290;
-  const popupH = 320;
-
-  let left = rect.left + rect.width / 2 - popupW / 2;
+  let left = rect.left + rect.width / 2 - 145;
   let top = rect.bottom + 6;
-
-  if (left + popupW > window.innerWidth - 8) left = window.innerWidth - popupW - 8;
+  if (left + 290 > window.innerWidth - 8) left = window.innerWidth - 298;
   if (left < 8) left = 8;
-  if (top + popupH > window.innerHeight - 8) top = rect.top - popupH - 6;
-
+  if (top + 320 > window.innerHeight - 8) top = rect.top - 326;
   popup.style.left = left + "px";
   popup.style.top = top + "px";
-
   requestAnimationFrame(() => popup.classList.add("desk-cal-open"));
-
-  setTimeout(() => {
-    document.addEventListener("click", closeDeskCalOutside);
-  }, 0);
+  setTimeout(() => document.addEventListener("click", closeDeskCalOutside), 0);
 }
-
 function closeDeskCalOutside(e) {
   const popup = document.getElementById("deskCalPopup");
-  if (!popup.contains(e.target) && !e.target.classList.contains("header")) {
-    closeDeskCal();
-  }
+  if (!popup.contains(e.target) && !e.target.classList.contains("header")) closeDeskCal();
 }
-
 function closeDeskCal() {
   const popup = document.getElementById("deskCalPopup");
   popup.classList.remove("desk-cal-open");
-  setTimeout(() => {
-    popup.style.display = "none";
-  }, 200);
+  setTimeout(() => { popup.style.display = "none"; }, 200);
   document.removeEventListener("click", closeDeskCalOutside);
 }
-
 function renderDeskCal(year, month) {
   const grid = document.getElementById("deskCalGrid");
-  const title = document.getElementById("deskCalTitle");
-  title.textContent = MONTH_NAMES[month] + " " + year;
+  document.getElementById("deskCalTitle").textContent = MONTH_NAMES[month] + " " + year;
   grid.innerHTML = "";
-
   const firstDay = new Date(year, month, 1).getDay();
   const startOffset = firstDay === 0 ? 6 : firstDay - 1;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const today = new Date();
-
   for (let i = 0; i < startOffset; i++) {
     const e = document.createElement("div");
     e.className = "desk-cal-cell desk-cal-empty";
     grid.appendChild(e);
   }
-
   for (let day = 1; day <= daysInMonth; day++) {
     const cell = document.createElement("button");
     cell.className = "desk-cal-cell";
     cell.textContent = day;
-
     const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     const dow = new Date(year, month, day).getDay();
     if (dow === 0 || dow === 6) cell.classList.add("desk-cal-weekend");
-
-    const isToday =
-      year === today.getFullYear() &&
-      month === today.getMonth() &&
-      day === today.getDate();
+    const isToday = year === today.getFullYear() && month === today.getMonth() && day === today.getDate();
     const isSelected = dateStr === (window._dpSelectedDate || "");
-
-    if (isToday && isSelected) {
-      cell.classList.add("desk-cal-today", "desk-cal-selected");
-    } else if (isToday) {
-      cell.classList.add("desk-cal-today");
-    } else if (isSelected) {
-      cell.classList.add("desk-cal-selected");
-    }
-
+    if (isToday) cell.classList.add("desk-cal-today");
+    if (isSelected) cell.classList.add("desk-cal-selected");
     cell.addEventListener("click", (ev) => {
       ev.stopPropagation();
       window._dpSelectedDate = dateStr;
       closeDeskCal();
-
-      const targetBlock = wrapper.querySelector(
-        `.month-block[data-year="${year}"][data-month="${month}"]`
-      );
+      const targetBlock = wrapper.querySelector(`.month-block[data-year="${year}"][data-month="${month}"]`);
       if (targetBlock) {
         const newBlock = buildMonthBlock(year, month);
         if (newBlock) {
           targetBlock.replaceWith(newBlock);
           scrollDesktopToDateInBlock(newBlock, dateStr);
-        } else {
-          scrollDesktopToDateInBlock(targetBlock, dateStr);
         }
       } else {
         navigateToMonth(year, month, dateStr);
@@ -1173,61 +971,39 @@ function renderDeskCal(year, month) {
     });
     grid.appendChild(cell);
   }
-
   document.getElementById("deskCalPrev").onclick = (ev) => {
     ev.stopPropagation();
     let m = _deskCalMonth - 1, y = _deskCalYear;
     if (m < 0) { m = 11; y--; }
-    _deskCalYear = y;
-    _deskCalMonth = m;
+    _deskCalYear = y; _deskCalMonth = m;
     renderDeskCal(y, m);
   };
   document.getElementById("deskCalNext").onclick = (ev) => {
     ev.stopPropagation();
     let m = _deskCalMonth + 1, y = _deskCalYear;
     if (m > 11) { m = 0; y++; }
-    _deskCalYear = y;
-    _deskCalMonth = m;
+    _deskCalYear = y; _deskCalMonth = m;
     renderDeskCal(y, m);
   };
-
   document.getElementById("deskCalTodayBtn").onclick = (ev) => {
     ev.stopPropagation();
     const t = new Date();
     const dateStr = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
     window._dpSelectedDate = null;
     closeDeskCal();
-
-    const todayBlock = wrapper.querySelector(
-      `.month-block[data-year="${t.getFullYear()}"][data-month="${t.getMonth()}"]`
-    );
-    if (todayBlock) {
-      const newBlock = buildMonthBlock(t.getFullYear(), t.getMonth());
-      if (newBlock) todayBlock.replaceWith(newBlock);
-    }
-    wrapper.querySelectorAll(".header-selected").forEach((h) => h.classList.remove("header-selected"));
-    wrapper.querySelectorAll(".cell-selected").forEach((c) => c.classList.remove("cell-selected"));
-
     scrollToDate(dateStr);
   };
 }
 
-// ═══════════════════════════════════════════════════════════
-//  DAY PICKER (мобільний)
-// ═══════════════════════════════════════════════════════════
+// --- Mobile Day Picker ---
 function openDayPicker(year, month) {
   const overlay = document.getElementById("dayPickerOverlay");
-  overlay._year = year;
-  overlay._month = month;
-  overlay._loadedMonths = [];
-
+  overlay._year = year; overlay._month = month; overlay._loadedMonths = [];
   const scroll = document.getElementById("dayPickerScroll");
   scroll.innerHTML = "";
-
   dpAppendMonth(year, month - 1);
   dpAppendMonth(year, month);
   dpAppendMonth(year, month + 1);
-
   overlay.style.display = "flex";
   requestAnimationFrame(() => {
     overlay.classList.add("dp-open");
@@ -1236,222 +1012,111 @@ function openDayPicker(year, month) {
       if (blocks[1]) blocks[1].scrollIntoView({ behavior: "instant" });
     }, 50);
   });
-
   scroll.onscroll = () => {
-    const nearBottom = scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 200;
-    if (nearBottom) {
+    if (scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 200) {
       const last = overlay._loadedMonths[overlay._loadedMonths.length - 1];
       let ny = last.year, nm = last.month + 1;
       if (nm > 11) { nm = 0; ny++; }
       dpAppendMonth(ny, nm);
     }
-    const blocks = scroll.querySelectorAll(".dp-month-block");
-    for (const b of blocks) {
+    for (const b of scroll.querySelectorAll(".dp-month-block")) {
       const rect = b.getBoundingClientRect();
       const scrollRect = scroll.getBoundingClientRect();
       if (rect.top <= scrollRect.top + 60) {
-        document.getElementById("dayPickerTitle").textContent =
-          MONTH_NAMES[+b.dataset.month] + " " + b.dataset.year;
+        document.getElementById("dayPickerTitle").textContent = MONTH_NAMES[+b.dataset.month] + " " + b.dataset.year;
         overlay._year = +b.dataset.year;
         overlay._month = +b.dataset.month;
       }
     }
   };
 }
-
 function dpAppendMonth(year, month) {
   if (month > 11) { month -= 12; year++; }
   if (month < 0) { month += 12; year--; }
-
   const overlay = document.getElementById("dayPickerOverlay");
   const scroll = document.getElementById("dayPickerScroll");
-
   const key = `${year}-${month}`;
   if (overlay._loadedMonths.find((m) => m.key === key)) return;
   overlay._loadedMonths.push({ year, month, key });
-
   const today = new Date();
-
   const block = document.createElement("div");
   block.className = "dp-month-block";
-  block.dataset.year = year;
-  block.dataset.month = month;
-
-  const mTitle = document.createElement("div");
-  mTitle.className = "dp-month-title";
-  mTitle.textContent = MONTH_NAMES[month] + " " + year;
-  block.appendChild(mTitle);
-
-  const weekdays = document.createElement("div");
-  weekdays.className = "day-picker-weekdays";
-  weekdays.innerHTML =
-    "<span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Нд</span>";
-  block.appendChild(weekdays);
-
+  block.dataset.year = year; block.dataset.month = month;
+  block.innerHTML = `<div class="dp-month-title">${MONTH_NAMES[month]} ${year}</div><div class="day-picker-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Нд</span></div>`;
   const grid = document.createElement("div");
   grid.className = "day-picker-grid";
-
   const firstDay = new Date(year, month, 1).getDay();
   const startOffset = firstDay === 0 ? 6 : firstDay - 1;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-
   for (let i = 0; i < startOffset; i++) {
-    const e = document.createElement("div");
-    e.className = "dp-cell dp-empty";
-    grid.appendChild(e);
+    const e = document.createElement("div"); e.className = "dp-cell dp-empty"; grid.appendChild(e);
   }
-
   for (let day = 1; day <= daysInMonth; day++) {
     const cell = document.createElement("button");
-    cell.className = "dp-cell";
-    cell.textContent = day;
-
+    cell.className = "dp-cell"; cell.textContent = day;
     const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     const dow = new Date(year, month, day).getDay();
     if (dow === 0 || dow === 6) cell.classList.add("dp-weekend");
-
-    if (
-      year === today.getFullYear() &&
-      month === today.getMonth() &&
-      day === today.getDate()
-    ) {
-      cell.classList.add("dp-today");
-    }
-
-    if (dateStr === (window._dpSelectedDate || "")) {
-      cell.classList.add("dp-selected");
-    }
-
+    if (year === today.getFullYear() && month === today.getMonth() && day === today.getDate()) cell.classList.add("dp-today");
+    if (dateStr === (window._dpSelectedDate || "")) cell.classList.add("dp-selected");
     cell.addEventListener("click", () => {
-      document.querySelectorAll(".dp-cell.dp-selected").forEach((c) => c.classList.remove("dp-selected"));
-      cell.classList.add("dp-selected");
       window._dpSelectedDate = dateStr;
       window.closeDayPicker();
       scrollToDate(dateStr);
     });
     grid.appendChild(cell);
   }
-
   block.appendChild(grid);
   scroll.appendChild(block);
 }
-
-function renderDayPickerGrid(year, month) {
-  const scroll = document.getElementById("dayPickerScroll");
-  const overlay = document.getElementById("dayPickerOverlay");
-  scroll.innerHTML = "";
-  overlay._loadedMonths = [];
-  dpAppendMonth(year, month - 1);
-  dpAppendMonth(year, month);
-  dpAppendMonth(year, month + 1);
-  setTimeout(() => {
-    const blocks = scroll.querySelectorAll(".dp-month-block");
-    if (blocks[1]) blocks[1].scrollIntoView({ behavior: "instant" });
-  }, 30);
-  document.getElementById("dayPickerTitle").textContent = MONTH_NAMES[month] + " " + year;
-  overlay._year = year;
-  overlay._month = month;
-}
-
 window.closeDayPicker = function () {
   const overlay = document.getElementById("dayPickerOverlay");
   overlay.classList.remove("dp-open");
-  setTimeout(() => {
-    overlay.style.display = "none";
-  }, 280);
+  setTimeout(() => { overlay.style.display = "none"; }, 280);
 };
-
+window.dpGoToday = function () {
+  const t = new Date();
+  const dateStr = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  window._dpSelectedDate = dateStr;
+  window.closeDayPicker();
+  scrollToDate(dateStr);
+};
+window.dpNavigate = function (dir) {
+  const overlay = document.getElementById("dayPickerOverlay");
+  let y = overlay._year, m = overlay._month + dir;
+  if (m > 11) { m = 0; y++; }
+  if (m < 0) { m = 11; y--; }
+  openDayPicker(y, m);
+};
 function scrollToDate(dateStr) {
   if (isMobile()) {
-    const cols = wrapper.querySelectorAll(".mob-col");
-    for (const col of cols) {
-      const dateEl = col.querySelector('[data-date="' + dateStr + '"]');
-      if (dateEl) {
+    for (const col of wrapper.querySelectorAll(".mob-col")) {
+      if (col.querySelector('[data-date="' + dateStr + '"]')) {
         wrapper.scrollTo({ left: col.offsetLeft, behavior: "smooth" });
         return;
       }
     }
   } else {
     const [sYear, sMonth] = dateStr.split("-").map(Number);
-    const targetBlock = wrapper.querySelector(
-      `.month-block[data-year="${sYear}"][data-month="${sMonth - 1}"]`
-    );
+    const targetBlock = wrapper.querySelector(`.month-block[data-year="${sYear}"][data-month="${sMonth - 1}"]`);
     if (targetBlock) {
       scrollDesktopToDateInBlock(targetBlock, dateStr);
       return;
     }
   }
-
   const [y, m] = dateStr.split("-").map(Number);
   navigateToMonth(y, m - 1, dateStr);
 }
-
-window.dpGoToday = function () {
-  const today = new Date();
-  const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  window._dpSelectedDate = dateStr;
-  window.closeDayPicker();
-
-  const cols = wrapper.querySelectorAll(".mob-col");
-  for (const col of cols) {
-    if (col.querySelector('[data-date="' + dateStr + '"]')) {
-      wrapper.scrollTo({ left: col.offsetLeft, behavior: "smooth" });
-      return;
-    }
-  }
-
-  wrapper.innerHTML = "";
-  const block = buildMobileMonth(today.getFullYear(), today.getMonth());
-  if (block) {
-    wrapper.appendChild(block);
-    wrapper.scrollLeft = 0;
-    updateTitle();
-    setTimeout(() => {
-      const c2 = wrapper.querySelectorAll(".mob-col");
-      for (const col of c2) {
-        if (col.querySelector('[data-date="' + dateStr + '"]')) {
-          wrapper.scrollTo({ left: col.offsetLeft, behavior: "smooth" });
-          break;
-        }
-      }
-    }, 80);
-  }
-};
-
-window.dpNavigate = function (dir) {
-  const overlay = document.getElementById("dayPickerOverlay");
-  let year = overlay._year;
-  let month = overlay._month + dir;
-  if (month > 11) { month = 0; year++; }
-  if (month < 0) { month = 11; year--; }
-  renderDayPickerGrid(year, month);
-};
-
 function navigateToMonth(year, month, targetDate) {
   if (isMobile()) {
-    const existing = wrapper.querySelector(
-      `.mob-month[data-year="${year}"][data-month="${month}"]`
-    );
-    if (existing) {
-      setTimeout(() => scrollToDate(targetDate), 50);
-      return;
-    }
+    const existing = wrapper.querySelector(`.mob-month[data-year="${year}"][data-month="${month}"]`);
+    if (existing) { setTimeout(() => scrollToDate(targetDate), 50); return; }
     const block = buildMobileMonth(year, month);
-    if (block) {
-      wrapper.appendChild(block);
-      updateTitle();
-      setTimeout(() => scrollToDate(targetDate), 80);
-    }
+    if (block) { wrapper.appendChild(block); updateTitle(); setTimeout(() => scrollToDate(targetDate), 80); }
   } else {
-    const existing = wrapper.querySelector(
-      `.month-block[data-year="${year}"][data-month="${month}"]`
-    );
-    if (existing) {
-      setTimeout(() => scrollToDate(targetDate), 50);
-      return;
-    }
-    const sep = buildSeparator(year, month);
-    wrapper.appendChild(sep);
+    const existing = wrapper.querySelector(`.month-block[data-year="${year}"][data-month="${month}"]`);
+    if (existing) { setTimeout(() => scrollToDate(targetDate), 50); return; }
+    wrapper.appendChild(buildSeparator(year, month));
     const block = buildMonthBlock(year, month);
     if (block) {
       loadedMonths.push({ year, month });
@@ -1465,17 +1130,13 @@ function navigateToMonth(year, month, targetDate) {
 let resizeTimer;
 let _lastWinWidth = window.innerWidth;
 window.addEventListener("resize", () => {
-  // Ігноруємо зміну висоти (приховування адресної панелі браузера на телефоні при скролі)
   if (window.innerWidth === _lastWinWidth) return;
   _lastWinWidth = window.innerWidth;
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(initGrid, 250);
 });
 
-// ═══════════════════════════════════════════════════════════
-//  СТАРТ
-// ═══════════════════════════════════════════════════════════
-loadSoftware();
+loadAuditories();
 </script>
 
 </body>

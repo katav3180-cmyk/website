@@ -60,105 +60,38 @@
   <main class="rooms-main">
     <section class="rooms-hero">
       <h1>Список аудиторій</h1>
-      <p>Головний корпус, 4 поверх. Інформація про спеціалізацію, встановлене ПЗ та відповідальних осіб.</p>
+      <p>Інформація про комп'ютерні аудиторії, спеціалізацію, встановлене ПЗ та відповідальних осіб.</p>
     </section>
 
     <section class="rooms-grid-section" id="roomsGrid">
-
-      <div class="room-card-new" data-room="68">
-        <div class="room-num">68</div>
-        <div class="room-info-block">
-          <h3>Лаб. інформатики</h3>
-          <p>Інформаційні технології</p>
-        </div>
-        <div class="room-person">
-          <span class="room-person-label">Відповідальна особа</span>
-          <span class="room-person-name">Петренко Юлія Олександрівна</span>
-        </div>
-        <a href="#" class="room-detail-btn" data-room="68">Детальніше</a>
+      <div class="room-card-new" style="grid-column: 1 / -1; text-align: center;">
+        <p style="color: var(--text-muted); margin-bottom: 12px;">Увійдіть до системи, щоб переглянути актуальний список аудиторій та встановленого ПЗ.</p>
+        <button class="login-submit-btn" style="width: auto; padding: 10px 24px;" onclick="openLogin()">Увійти</button>
       </div>
-
-      <div class="room-card-new" data-room="80">
-        <div class="room-num">80</div>
-        <div class="room-info-block">
-          <h3>Електроенергетика</h3>
-          <p>Інформаційні системи</p>
-        </div>
-        <div class="room-person">
-          <span class="room-person-label">Відповідальна особа</span>
-          <span class="room-person-name">Павленко Тамара Іванівна</span>
-        </div>
-        <a href="#" class="room-detail-btn" data-room="80">Детальніше</a>
-      </div>
-
-      <div class="room-card-new" data-room="81">
-        <div class="room-num">81</div>
-        <div class="room-info-block">
-          <h3>Лабораторія ІС</h3>
-          <p>Системні технології</p>
-        </div>
-        <div class="room-person">
-          <span class="room-person-label">Відповідальна особа</span>
-          <span class="room-person-name">Жуков Сергій Вадимович</span>
-        </div>
-        <a href="#" class="room-detail-btn" data-room="81">Детальніше</a>
-      </div>
-
-      <div class="room-card-new" data-room="82">
-        <div class="room-num">82</div>
-        <div class="room-info-block">
-          <h3>Лаб. програмування</h3>
-          <p>Розробка ПЗ</p>
-        </div>
-        <div class="room-person">
-          <span class="room-person-label">Відповідальна особа</span>
-          <span class="room-person-name">Аушев Максим Олександрович</span>
-        </div>
-        <a href="#" class="room-detail-btn" data-room="82">Детальніше</a>
-      </div>
-
-      <div class="room-card-new" data-room="83">
-        <div class="room-num">83</div>
-        <div class="room-info-block">
-          <h3>Мікропроцесорні системи</h3>
-          <p>Програмування заліза</p>
-        </div>
-        <div class="room-person">
-          <span class="room-person-label">Відповідальна особа</span>
-          <span class="room-person-name">Аушев Максим Олександрович</span>
-        </div>
-        <a href="#" class="room-detail-btn" data-room="83">Детальніше</a>
-      </div>
-
-      <div class="room-card-new" data-room="84">
-        <div class="room-num">84</div>
-        <div class="room-info-block">
-          <h3>Архітектура ПК</h3>
-          <p>Периферійні пристрої</p>
-        </div>
-        <div class="room-person">
-          <span class="room-person-label">Відповідальна особа</span>
-          <span class="room-person-name">Робак Артем Ігорович</span>
-        </div>
-        <a href="#" class="room-detail-btn" data-room="84">Детальніше</a>
-      </div>
-
     </section>
   </main>
 
 </div>
 
-<!-- Модалка входу -->
+<!-- Модалка входу / реєстрації -->
 <div id="loginOverlay" class="login-overlay" onclick="if(event.target===this)closeLogin()">
-  <div class="login-modal" id="firebaseLoginModal">
+  <div class="login-modal">
     <button class="login-close" onclick="closeLogin()">&#x2715;</button>
-    <h2>Вхід до системи</h2>
-    <p style="text-align: center; color: var(--text-muted); margin-bottom: 20px;">Увійдіть через Google <b>@kadet.ukr.education</b></p>
-    <button class="login-submit-btn" onclick="submitLogin()" style="display: flex; align-items: center; justify-content: center; gap: 10px;">
-      <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.66l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
-      Увійти через Google
-    </button>
+    <h2 id="authModalTitle">Вхід до системи</h2>
+    <div class="login-field" id="authNameWrap" style="display:none;">
+      <input type="text" id="authFullName" placeholder="ПІБ (наприклад, Петренко Юлія)" autocomplete="name" />
+    </div>
+    <div class="login-field">
+      <input type="email" id="authEmail" placeholder="Email" autocomplete="email" />
+    </div>
+    <div class="login-field">
+      <input type="password" id="authPassword" placeholder="Пароль (мін. 8 символів)" autocomplete="current-password" />
+    </div>
+    <button class="login-submit-btn" id="authSubmitBtn">Увійти</button>
     <p id="loginError" class="login-error-msg" style="display:none"></p>
+    <p class="login-hint" style="margin-top: 14px;">
+      <a href="#" id="authSwitchBtn" style="color: var(--accent); font-weight: 600; text-decoration: none;">Немає акаунту? Зареєструватися</a>
+    </p>
   </div>
 </div>
 
@@ -194,10 +127,10 @@
 <script type="module">
 import {
   getSession,
-  loginWithGoogle,
   apiFetch,
   initTheme,
   renderAuthHeader,
+  bindAuthModal,
   openMyBookingsModal,
   closeMyBookingsModal,
   escapeHtml,
@@ -205,19 +138,9 @@ import {
 
 initTheme();
 
-window.openLogin = function () {
-  document.getElementById("loginOverlay").style.display = "flex";
-};
-
-window.closeLogin = function () {
-  document.getElementById("loginOverlay").style.display = "none";
-  document.getElementById("loginError").style.display = "none";
-};
-
 window.openMyBookings = function () {
   openMyBookingsModal({ onLoginRequired: window.openLogin });
 };
-
 window.closeMyBookings = closeMyBookingsModal;
 
 function refreshHeader() {
@@ -227,38 +150,17 @@ function refreshHeader() {
   });
 }
 
-window.submitLogin = async function () {
-  const errEl = document.getElementById("loginError");
-  errEl.style.display = "none";
-  try {
-    const { profile } = await loginWithGoogle();
-    if (profile.role === "pending") {
-      window.location.href = "auth.html";
-      return;
-    }
-    window.closeLogin();
+bindAuthModal({
+  onSuccess: () => {
     refreshHeader();
-    loadRoomDetailsFromApi();
-  } catch (e) {
-    errEl.textContent = e.message;
-    errEl.style.display = "block";
-  }
-};
+    loadRooms();
+  },
+});
 
 refreshHeader();
 
-// --- Деталі та ПЗ аудиторій ---
 let _roomSoftwareMap = {};
 let _currentSwList = [];
-
-const DEFAULT_META = {
-  "68": { sub: "Інформаційні технології", person: "Петренко Юлія Олександрівна" },
-  "80": { sub: "Інформаційні системи", person: "Павленко Тамара Іванівна" },
-  "81": { sub: "Системні технології", person: "Жуков Сергій Вадимович" },
-  "82": { sub: "Розробка ПЗ", person: "Аушев Максим Олександрович" },
-  "83": { sub: "Програмування заліза", person: "Аушев Максим Олександрович" },
-  "84": { sub: "Периферійні пристрої", person: "Робак Артем Ігорович" },
-};
 
 function renderSwList(list) {
   const body = document.getElementById("sw-popup-body");
@@ -278,11 +180,6 @@ document.getElementById("sw-search-input").addEventListener("input", (e) => {
 });
 
 function openRoomDetails(roomNum) {
-  const session = getSession();
-  if (!session) {
-    window.openLogin();
-    return;
-  }
   _currentSwList = _roomSoftwareMap[String(roomNum)] || [];
   document.getElementById("sw-popup-title").textContent = `ПЗ — Аудиторія ${roomNum}`;
   document.getElementById("sw-search-input").value = "";
@@ -290,88 +187,76 @@ function openRoomDetails(roomNum) {
   document.getElementById("sw-popup").style.display = "flex";
 }
 
-function bindDetailButtons() {
-  document.querySelectorAll(".room-detail-btn").forEach((btn) => {
-    btn.onclick = (e) => {
-      e.preventDefault();
-      openRoomDetails(btn.dataset.room);
-    };
-  });
-}
-
-async function loadRoomDetailsFromApi() {
+async function loadRooms() {
   const session = getSession();
-  if (!session || session.role === "pending") return;
+  const grid = document.getElementById("roomsGrid");
+  if (!session) return;
 
   try {
-    const [auditories, software] = await Promise.all([
-      apiFetch("/auditory"),
-      apiFetch("/software"),
-    ]);
+    const res = await apiFetch("/api/auditories?limit=100&sort=roomNumber");
+    const auditories = res.data || [];
 
-    const swById = software.reduce((acc, s) => {
-      acc[s.id] = `${s.name} ${s.version || ""}`.trim();
-      return acc;
-    }, {});
+    if (!auditories.length) {
+      grid.innerHTML =
+        '<div class="room-card-new" style="grid-column:1/-1;text-align:center;"><p style="color:var(--text-muted)">Аудиторій ще не додано. Адміністратор може додати їх у панелі керування.</p></div>';
+      return;
+    }
 
     _roomSoftwareMap = {};
     auditories.forEach((a) => {
-      _roomSoftwareMap[String(a.roomNumber)] = (a.softwareIds || [])
-        .map((id) => swById[id])
-        .filter(Boolean);
+      _roomSoftwareMap[String(a.roomNumber)] = (a.software || []).map(
+        (s) => `${s.name} ${s.version || ""}`.trim()
+      );
     });
 
-    if (auditories.length) {
-      const sorted = [...auditories].sort((a, b) =>
-        String(a.roomNumber).localeCompare(String(b.roomNumber), undefined, {
-          numeric: true,
-        })
-      );
-      const grid = document.getElementById("roomsGrid");
-      grid.innerHTML = sorted
-        .map((a) => {
-          const rn = String(a.roomNumber);
-          const meta = DEFAULT_META[rn];
-          const swCount = (_roomSoftwareMap[rn] || []).length;
-          const title = a.name || "Комп'ютерна аудиторія";
-          const rawSpec = a.specialization ?? meta?.sub ?? "";
-          const subtitle =
-            rawSpec && rawSpec.toLowerCase() !== title.toLowerCase()
-              ? rawSpec
-              : `Встановлено ПЗ: ${swCount}`;
-          const responsible =
-            (a.responsiblePerson !== undefined
-              ? a.responsiblePerson
-              : meta?.person) || "Не вказано";
+    const sorted = [...auditories].sort((a, b) =>
+      String(a.roomNumber).localeCompare(String(b.roomNumber), undefined, {
+        numeric: true,
+      })
+    );
 
-          return `
-            <div class="room-card-new" data-room="${escapeHtml(rn)}">
-              <div class="room-num">${escapeHtml(rn)}</div>
-              <div class="room-info-block">
-                <h3>${escapeHtml(title)}</h3>
-                <p>${escapeHtml(subtitle)}</p>
-              </div>
-              <div class="room-person">
-                <span class="room-person-label">Відповідальна особа</span>
-                <span class="room-person-name">${escapeHtml(responsible)}</span>
-              </div>
-              <a href="#" class="room-detail-btn" data-room="${escapeHtml(rn)}">Детальніше</a>
-            </div>`;
-        })
-        .join("");
-    }
-    bindDetailButtons();
+    grid.innerHTML = sorted
+      .map((a) => {
+        const rn = String(a.roomNumber);
+        const swCount = (_roomSoftwareMap[rn] || []).length;
+        const title = a.name || "Комп'ютерна аудиторія";
+        const subtitle =
+          a.specialization && a.specialization.toLowerCase() !== title.toLowerCase()
+            ? a.specialization
+            : `Місць: ${a.capacity || 15} · ПЗ: ${swCount}`;
+        const responsible = a.responsiblePerson || "Не вказано";
+
+        return `
+          <div class="room-card-new" data-room="${escapeHtml(rn)}">
+            <div class="room-num">${escapeHtml(rn)}</div>
+            <div class="room-info-block">
+              <h3>${escapeHtml(title)}</h3>
+              <p>${escapeHtml(subtitle)}</p>
+            </div>
+            <div class="room-person">
+              <span class="room-person-label">Відповідальна особа</span>
+              <span class="room-person-name">${escapeHtml(responsible)}</span>
+            </div>
+            <a href="#" class="room-detail-btn" data-room="${escapeHtml(rn)}">Детальніше</a>
+          </div>`;
+      })
+      .join("");
+
+    grid.querySelectorAll(".room-detail-btn").forEach((btn) => {
+      btn.onclick = (e) => {
+        e.preventDefault();
+        openRoomDetails(btn.dataset.room);
+      };
+    });
   } catch (err) {
-    console.warn("Не вдалося завантажити аудиторії з API:", err.message);
+    grid.innerHTML = `<div class="room-card-new" style="grid-column:1/-1;text-align:center;"><p style="color:#ef4444">${escapeHtml(err.message)}</p></div>`;
   }
 }
 
-bindDetailButtons();
-loadRoomDetailsFromApi();
+loadRooms();
 </script>
 
 <script>
-/* ── Particles ── */
 (function () {
   const canvas = document.getElementById('rooms-canvas');
   const ctx = canvas.getContext('2d');
@@ -383,8 +268,7 @@ loadRoomDetailsFromApi();
   function rnd(a, b) { return a + Math.random() * (b - a); }
   const COUNT = 50;
   const pts = Array.from({ length: COUNT }, () => ({
-    x: Math.random(), y: Math.random(),
-    r: rnd(1.5, 3.5),
+    x: Math.random(), y: Math.random(), r: rnd(1.5, 3.5),
     vx: rnd(-0.05, 0.05), vy: rnd(-0.07, -0.02),
     a: rnd(0.3, 0.75), va: rnd(-0.003, 0.003),
   }));
@@ -394,7 +278,6 @@ loadRoomDetailsFromApi();
   function draw() {
     ctx.clearRect(0, 0, W, H);
     const dark = isDark();
-
     const bg = ctx.createLinearGradient(0, 0, W, H);
     if (dark) {
       bg.addColorStop(0, '#0d0d1a'); bg.addColorStop(0.5, '#111128'); bg.addColorStop(1, '#0a0a1f');
@@ -414,14 +297,11 @@ loadRoomDetailsFromApi();
     ctx.fillStyle = b2; ctx.fillRect(0, 0, W, H);
 
     pts.forEach(p => {
-      p.x += p.vx * 0.001; p.y += p.vy * 0.001;
-      p.a += p.va;
+      p.x += p.vx * 0.001; p.y += p.vy * 0.001; p.a += p.va;
       if (p.a < 0.15) { p.a = 0.15; p.va *= -1; }
       if (p.a > 0.8)  { p.a = 0.8;  p.va *= -1; }
-      if (p.x < -0.05) p.x = 1.05;
-      if (p.x > 1.05)  p.x = -0.05;
-      if (p.y < -0.05) p.y = 1.05;
-      if (p.y > 1.05)  p.y = -0.05;
+      if (p.x < -0.05) p.x = 1.05; if (p.x > 1.05) p.x = -0.05;
+      if (p.y < -0.05) p.y = 1.05; if (p.y > 1.05) p.y = -0.05;
     });
 
     const lc = dark ? '139,92,246' : '99,102,241';
@@ -445,7 +325,6 @@ loadRoomDetailsFromApi();
       ctx.fillStyle = `rgba(${dc},${p.a})`;
       ctx.fill();
     });
-
     requestAnimationFrame(draw);
   }
   draw();

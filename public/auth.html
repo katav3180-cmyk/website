@@ -6,110 +6,87 @@
     <title>Вхід — KEFK System</title>
     <link rel="stylesheet" href="one.css">
 </head>
-<body class="home-page" style="display: flex; align-items: center; justify-content: center;">
-    <div class="login-modal" style="max-width: 600px;">
-        <h2>Реєстрація в системі</h2>
-        <p class="login-hint">Заповніть ваші дані в таблиці нижче для подання запиту на доступ.</p>
+<body class="home-page" style="display: flex; align-items: center; justify-content: center; min-height: 100dvh; padding: 16px;">
+    <div class="login-modal" style="max-width: 420px; width: 100%; position: relative;">
+        <h2 id="pageTitle">Вхід до системи</h2>
+        <p class="login-hint" id="pageHint">Введіть email та пароль вашого облікового запису.</p>
 
-        <div class="reg-table-container">
-            <table class="admin-table reg-table-form">
-                <thead>
-                    <tr>
-                        <th>Поле</th>
-                        <th>Значення</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><strong>Аккаунт</strong></td>
-                        <td><button id="google-login" class="login-submit-btn">Увійти через Google</button></td>
-                    </tr>
-                    <tr id="name-row" style="display:none">
-                        <td><strong>ПІБ</strong></td>
-                        <td><input type="text" id="reg-name" class="reg-input" placeholder="Іванов І.І."></td>
-                    </tr>
-                    <tr id="status-row" style="display:none">
-                        <td><strong>Статус</strong></td>
-                        <td><span id="reg-status" class="badge badge-pending">Очікування схвалення</span></td>
-                    </tr>
-                </tbody>
-            </table>
+        <div class="login-field" id="nameWrap" style="display:none; margin-top: 14px;">
+            <input type="text" id="fullName" placeholder="ПІБ (наприклад, Петренко Юлія)" autocomplete="name">
+        </div>
+        <div class="login-field" style="margin-top: 12px;">
+            <input type="email" id="email" placeholder="Email" autocomplete="email">
+        </div>
+        <div class="login-field" style="margin-top: 12px;">
+            <input type="password" id="password" placeholder="Пароль (мін. 8 символів)" autocomplete="current-password">
         </div>
 
-        <p id="auth-error" class="login-error-msg" style="display:none; margin-top: 12px;"></p>
+        <p id="authError" class="login-error-msg" style="display:none; margin-top: 12px;"></p>
 
-        <div id="auth-actions" style="margin-top: 20px; display: none;">
-            <button class="login-submit-btn" onclick="submitRequest()">Надіслати запит адміну</button>
+        <button id="submitBtn" class="login-submit-btn" style="margin-top: 16px;">Увійти</button>
+
+        <div style="text-align: center; margin-top: 14px; display: flex; flex-direction: column; gap: 8px;">
+            <a href="#" id="toggleMode" style="color: var(--accent); font-size: 14px; font-weight: 600; text-decoration: none;">Немає акаунту? Зареєструватися</a>
+            <a href="zero.html" style="color: var(--text-muted); font-size: 13px; text-decoration: none;">← На головну</a>
         </div>
     </div>
 
     <script type="module">
-        import {
-            initTheme,
-            loginWithGoogle,
-            apiFetch,
-            getSession,
-            setSession,
-        } from "./app-common.js";
+        import { initTheme, loginWithPassword, registerWithPassword } from "./app-common.js";
 
         initTheme();
 
-        const errEl = document.getElementById("auth-error");
+        let mode = "login";
+        const titleEl = document.getElementById("pageTitle");
+        const hintEl = document.getElementById("pageHint");
+        const nameWrap = document.getElementById("nameWrap");
+        const nameInput = document.getElementById("fullName");
+        const emailInput = document.getElementById("email");
+        const passInput = document.getElementById("password");
+        const submitBtn = document.getElementById("submitBtn");
+        const toggleBtn = document.getElementById("toggleMode");
+        const errEl = document.getElementById("authError");
 
-        function showError(msg) {
-            errEl.textContent = msg;
-            errEl.style.display = "block";
-        }
-
-        function showPendingForm(fullName) {
-            document.getElementById("name-row").style.display = "table-row";
-            document.getElementById("reg-name").value = fullName || "";
-            document.getElementById("status-row").style.display = "table-row";
-            document.getElementById("auth-actions").style.display = "block";
-        }
-
-        // Якщо користувач уже авторизований зі статусом pending — одразу показуємо форму
-        const existingSession = getSession();
-        if (existingSession && existingSession.role === "pending") {
-            showPendingForm(existingSession.name);
-        }
-
-        document.getElementById("google-login").onclick = async () => {
+        function setMode(next) {
+            mode = next;
             errEl.style.display = "none";
-            try {
-                const { profile } = await loginWithGoogle();
-                if (profile.role === "admin") {
-                    window.location.href = "admin.html";
-                } else if (profile.role === "teacher") {
-                    window.location.href = "note.html";
-                } else {
-                    showPendingForm(profile.fullName);
-                }
-            } catch (err) {
-                showError(err.message || "Помилка доступу");
+            if (mode === "register") {
+                titleEl.textContent = "Реєстрація";
+                hintEl.textContent = "Новий акаунт автоматично отримує роль user.";
+                nameWrap.style.display = "flex";
+                submitBtn.textContent = "Зареєструватися";
+                toggleBtn.textContent = "Вже маєте акаунт? Увійти";
+            } else {
+                titleEl.textContent = "Вхід до системи";
+                hintEl.textContent = "Введіть email та пароль вашого облікового запису.";
+                nameWrap.style.display = "none";
+                submitBtn.textContent = "Увійти";
+                toggleBtn.textContent = "Немає акаунту? Зареєструватися";
             }
+        }
+
+        toggleBtn.onclick = (e) => {
+            e.preventDefault();
+            setMode(mode === "login" ? "register" : "login");
         };
 
-        window.submitRequest = async () => {
+        async function handleSubmit() {
             errEl.style.display = "none";
-            const fullName = document.getElementById("reg-name").value.trim();
-            if (!fullName) {
-                showError("Будь ласка, введіть ваше ПІБ.");
-                return;
-            }
             try {
-                await apiFetch("/me", { method: "PATCH", body: { fullName } });
-                const session = getSession();
-                if (session) {
-                    session.name = fullName;
-                    setSession(session);
-                }
-                alert("Вашу заявку збережено. Будь ласка, очікуйте на підтвердження адміністратором.");
-                window.location.href = "zero.html";
-            } catch (err) {
-                showError(err.message || "Не вдалося зберегти дані");
+                const { user } =
+                    mode === "register"
+                        ? await registerWithPassword(nameInput.value.trim(), emailInput.value.trim(), passInput.value)
+                        : await loginWithPassword(emailInput.value.trim(), passInput.value);
+
+                window.location.href = user.role === "admin" ? "admin.html" : "note.html";
+            } catch (e) {
+                errEl.textContent = e.message;
+                errEl.style.display = "block";
             }
-        };
+        }
+
+        submitBtn.onclick = handleSubmit;
+        passInput.onkeydown = (e) => { if (e.key === "Enter") handleSubmit(); };
     </script>
 </body>
 </html>
