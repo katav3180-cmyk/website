@@ -252,8 +252,13 @@ document.getElementById("sw-search-input").addEventListener("input", (e) => {
 
 document.getElementById("openSoftwareCatalog").addEventListener("click", async (e) => {
   e.preventDefault();
-  if (!getSession()) {
+  const session = getSession();
+  if (!session) {
     window.openLogin();
+    return;
+  }
+  if (session.role === "pending") {
+    window.location.href = "auth.html";
     return;
   }
   const popup = document.getElementById("sw-popup");

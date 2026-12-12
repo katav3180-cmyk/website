@@ -18,6 +18,7 @@ function createApp() {
   const app = express();
 
   app.disable("x-powered-by");
+  app.set("trust proxy", 1);
 
   // Заголовки безпеки (CSP налаштовано так, щоб працювали Swagger UI та шрифти Google на фронтенді)
   app.use(
@@ -27,20 +28,28 @@ function createApp() {
     })
   );
 
-  // CORS із білим списком дозволених адрес
-  app.use(
-    cors({
+  // CORS із білим списком дозволених адрес (плюс автоматичний дозвіл same-origin)
+  app.use((req, res, next) => {
+    const requestHost = req.get("host");
+    const proto = req.protocol;
+    const sameOrigin = requestHost ? `${proto}://${requestHost}` : null;
+
+    return cors({
       origin(origin, callback) {
-        // Запити без Origin (curl, Postman, same-origin навігація) дозволяємо
         if (!origin) return callback(null, true);
-        if (env.corsOrigins.includes("*") || env.corsOrigins.includes(origin)) {
+        const normalized = origin.replace(/\/+$/, "");
+        if (
+          normalized === sameOrigin ||
+          env.corsOrigins.includes("*") ||
+          env.corsOrigins.includes(normalized)
+        ) {
           return callback(null, true);
         }
         return callback(new Error("CORS_NOT_ALLOWED"));
       },
       credentials: true,
-    })
-  );
+    })(req, res, next);
+  });
 
   // Ліміт тіла запиту (перевищення поверне 413 через errorHandler)
   app.use(express.json({ limit: env.bodyLimit }));

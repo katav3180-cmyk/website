@@ -36,7 +36,7 @@ function loadEnv(source = process.env) {
 
   const data = parsed.data;
   const corsOrigins = data.CORS_ORIGIN.split(",")
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
     .filter(Boolean);
 
   return {
