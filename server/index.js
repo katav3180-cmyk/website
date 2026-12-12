@@ -203,7 +203,7 @@ const apiDocs = `
     <div class="endpoint">
         <span class="method post">POST</span> <code>/auditory</code> | <span class="method patch">PATCH</span> <code>/auditory/:id</code> | <span class="method delete">DELETE</span> <code>/auditory/:id</code>
         <p class="role">Доступ: admin</p>
-        <p>Створення, редагування (<code>roomNumber</code>, <code>name</code>, <code>softwareIds</code>) та видалення аудиторій.</p>
+        <p>Створення, редагування (<code>roomNumber</code>, <code>name</code>, <code>specialization</code>, <code>responsiblePerson</code>, <code>softwareIds</code>) та видалення аудиторій.</p>
     </div>
 
     <div class="endpoint">
@@ -384,6 +384,14 @@ app.post("/auditory", checkRole(["admin"]), async (req, res) => {
         : String(req.body.roomNumber || "").trim();
     const name =
       typeof req.body.name === "string" ? req.body.name.trim() : "";
+    const specialization =
+      typeof req.body.specialization === "string"
+        ? req.body.specialization.trim()
+        : "";
+    const responsiblePerson =
+      typeof req.body.responsiblePerson === "string"
+        ? req.body.responsiblePerson.trim()
+        : "";
 
     if (!roomNumber) {
       return res.status(400).json({ error: "Номер аудиторії обов'язковий" });
@@ -392,6 +400,8 @@ app.post("/auditory", checkRole(["admin"]), async (req, res) => {
     const docRef = await db.collection("auditory").add({
       roomNumber,
       name,
+      specialization,
+      responsiblePerson,
       softwareIds: [],
     });
     console.log(chalk.green(`[DB] Аудиторію створено: ${roomNumber}`));
@@ -403,11 +413,16 @@ app.post("/auditory", checkRole(["admin"]), async (req, res) => {
 
 app.patch("/auditory/:id", checkRole(["admin"]), async (req, res) => {
   try {
-    const { roomNumber, name, softwareIds } = req.body;
+    const { roomNumber, name, specialization, responsiblePerson, softwareIds } =
+      req.body;
     const updateData = {};
     if (roomNumber !== undefined)
       updateData.roomNumber = String(roomNumber).trim();
     if (name !== undefined) updateData.name = String(name).trim();
+    if (specialization !== undefined)
+      updateData.specialization = String(specialization).trim();
+    if (responsiblePerson !== undefined)
+      updateData.responsiblePerson = String(responsiblePerson).trim();
     if (Array.isArray(softwareIds)) updateData.softwareIds = softwareIds;
 
     if (Object.keys(updateData).length === 0) {

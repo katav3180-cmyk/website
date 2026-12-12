@@ -333,16 +333,27 @@ async function loadRoomDetailsFromApi() {
           const rn = String(a.roomNumber);
           const meta = DEFAULT_META[rn];
           const swCount = (_roomSoftwareMap[rn] || []).length;
+          const title = a.name || "Комп'ютерна аудиторія";
+          const rawSpec = a.specialization ?? meta?.sub ?? "";
+          const subtitle =
+            rawSpec && rawSpec.toLowerCase() !== title.toLowerCase()
+              ? rawSpec
+              : `Встановлено ПЗ: ${swCount}`;
+          const responsible =
+            (a.responsiblePerson !== undefined
+              ? a.responsiblePerson
+              : meta?.person) || "Не вказано";
+
           return `
             <div class="room-card-new" data-room="${escapeHtml(rn)}">
               <div class="room-num">${escapeHtml(rn)}</div>
               <div class="room-info-block">
-                <h3>${escapeHtml(a.name || "Комп'ютерна аудиторія")}</h3>
-                <p>${escapeHtml(meta ? meta.sub : `Встановлено ПЗ: ${swCount}`)}</p>
+                <h3>${escapeHtml(title)}</h3>
+                <p>${escapeHtml(subtitle)}</p>
               </div>
               <div class="room-person">
-                <span class="room-person-label">${meta ? "Відповідальна особа" : "Програмне забезпечення"}</span>
-                <span class="room-person-name">${escapeHtml(meta ? meta.person : `${swCount} програм(и)`)}</span>
+                <span class="room-person-label">Відповідальна особа</span>
+                <span class="room-person-name">${escapeHtml(responsible)}</span>
               </div>
               <a href="#" class="room-detail-btn" data-room="${escapeHtml(rn)}">Детальніше</a>
             </div>`;

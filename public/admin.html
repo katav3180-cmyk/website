@@ -79,7 +79,7 @@
                 </div>
                 <table class="admin-table">
                     <thead>
-                        <tr><th>Аудиторія</th><th>Встановлене ПЗ</th><th>Дії</th></tr>
+                        <tr><th>Аудиторія</th><th>Відповідальна особа</th><th>Встановлене ПЗ</th><th>Дії</th></tr>
                     </thead>
                     <tbody id="auditories-list"></tbody>
                 </table>
@@ -123,14 +123,21 @@
 
     <!-- Модальне вікно редагування/додавання Аудиторії -->
     <div id="aud-edit-overlay" class="login-overlay" onclick="if(event.target===this)closeAudModal()">
-        <div class="login-modal" style="max-width: 400px;">
+        <div class="login-modal" style="max-width: 420px;">
             <button class="login-close" onclick="closeAudModal()">&#x2715;</button>
             <h2 id="aud-modal-title">Редагувати Аудиторію</h2>
             <div class="login-field">
-                <input type="text" id="edit-aud-roomNumber" placeholder="Номер аудиторії (наприклад, 84)" autocomplete="off">
+                <input type="text" id="edit-aud-roomNumber" placeholder="Номер аудиторії (наприклад, 31)" autocomplete="off">
             </div>
             <div class="login-field">
-                <input type="text" id="edit-aud-name" placeholder="Опис/Назва (наприклад, Кабінет інформатики)" autocomplete="off">
+                <input type="text" id="edit-aud-name" placeholder="Назва (наприклад, Лаб. інформатики)" autocomplete="off">
+            </div>
+            <div class="login-field">
+                <input type="text" id="edit-aud-specialization" placeholder="Спеціалізація (наприклад, Інформаційні технології)" autocomplete="off">
+            </div>
+            <div class="login-field">
+                <input type="text" id="edit-aud-responsiblePerson" list="responsible-suggestions" placeholder="Відповідальна особа (ПІБ)" autocomplete="off">
+                <datalist id="responsible-suggestions"></datalist>
             </div>
             <input type="hidden" id="edit-aud-id">
             <button class="login-submit-btn" onclick="saveAudEdit()">Зберегти зміни</button>
@@ -165,6 +172,30 @@
         let _currentAdminUid = null;
         let _softwareCache = [];
         let _auditoriesCache = [];
+        let _usersCache = [];
+
+        const DEFAULT_ROOM_META = {
+            "68": { specialization: "Інформаційні технології", responsiblePerson: "Петренко Юлія Олександрівна" },
+            "80": { specialization: "Інформаційні системи", responsiblePerson: "Павленко Тамара Іванівна" },
+            "81": { specialization: "Системні технології", responsiblePerson: "Жуков Сергій Вадимович" },
+            "82": { specialization: "Розробка ПЗ", responsiblePerson: "Аушев Максим Олександрович" },
+            "83": { specialization: "Програмування заліза", responsiblePerson: "Аушев Максим Олександрович" },
+            "84": { specialization: "Периферійні пристрої", responsiblePerson: "Робак Артем Ігорович" },
+        };
+
+        function updateResponsibleSuggestions(users) {
+            const datalist = document.getElementById("responsible-suggestions");
+            if (!datalist) return;
+            const names = Array.from(
+                new Set([
+                    ...users.map((u) => u.fullName).filter(Boolean),
+                    ...Object.values(DEFAULT_ROOM_META).map((m) => m.responsiblePerson),
+                ])
+            ).sort((a, b) => a.localeCompare(b, "uk"));
+            datalist.innerHTML = names
+                .map((n) => `<option value="${escapeHtml(n)}"></option>`)
+                .join("");
+        }
 
         function apiRequest(path, method = "GET", body = null) {
             return apiFetch(path, { method, body });
@@ -194,6 +225,8 @@
         async function loadUsers() {
             try {
                 const users = await apiRequest("/users");
+                _usersCache = users;
+                updateResponsibleSuggestions(users);
                 const list = document.getElementById("users-list");
                 list.innerHTML = users
                     .map((u) => {
@@ -373,6 +406,14 @@
                 ]);
                 _auditoriesCache = auditories;
                 _softwareCache = software;
+                if (!_usersCache.length) {
+                    apiRequest("/users")
+                        .then((u) => {
+                            _usersCache = u;
+                            updateResponsibleSuggestions(u);
+                        })
+                        .catch(() => {});
+                }
 
                 const sorted = [...auditories].sort((a, b) =>
                     String(a.roomNumber).localeCompare(String(b.roomNumber), undefined, {
@@ -384,9 +425,19 @@
                 list.innerHTML = sorted
                     .map((a) => {
                         const safeAid = escapeHtml(a.id);
+                        const meta = DEFAULT_ROOM_META[String(a.roomNumber)];
+                        const spec = a.specialization ?? meta?.specialization ?? "";
+                        const resp = a.responsiblePerson ?? meta?.responsiblePerson ?? "";
                         return `
                         <tr>
-                            <td><strong>${escapeHtml(a.roomNumber)}</strong><br><small>${escapeHtml(a.name || "")}</small></td>
+                            <td>
+                                <strong>${escapeHtml(a.roomNumber)}</strong>
+                                ${a.name ? `<br><small>${escapeHtml(a.name)}</small>` : ""}
+                                ${spec && spec !== a.name ? `<br><small style="color:var(--text-muted)">${escapeHtml(spec)}</small>` : ""}
+                            </td>
+                            <td>
+                                ${resp ? escapeHtml(resp) : `<span style="color:var(--text-muted)">Не вказано</span>`}
+                            </td>
                             <td>
                                 <div class="sw-manage-tags" style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px;">
                                     ${(a.softwareIds || [])
@@ -481,16 +532,23 @@
             document.getElementById("edit-aud-id").value = "new_aud_" + Date.now();
             document.getElementById("edit-aud-roomNumber").value = "";
             document.getElementById("edit-aud-name").value = "";
+            document.getElementById("edit-aud-specialization").value = "";
+            document.getElementById("edit-aud-responsiblePerson").value = "";
             document.getElementById("aud-edit-overlay").style.display = "flex";
         };
 
         window.editAuditory = (id) => {
             const aud = _auditoriesCache.find((a) => a.id === id);
             if (!aud) return;
+            const meta = DEFAULT_ROOM_META[String(aud.roomNumber)];
             document.getElementById("aud-modal-title").textContent = "Редагувати Аудиторію";
             document.getElementById("edit-aud-id").value = aud.id;
             document.getElementById("edit-aud-roomNumber").value = aud.roomNumber || "";
             document.getElementById("edit-aud-name").value = aud.name || "";
+            document.getElementById("edit-aud-specialization").value =
+                aud.specialization ?? meta?.specialization ?? "";
+            document.getElementById("edit-aud-responsiblePerson").value =
+                aud.responsiblePerson ?? meta?.responsiblePerson ?? "";
             document.getElementById("aud-edit-overlay").style.display = "flex";
         };
 
@@ -512,6 +570,8 @@
             const id = document.getElementById("edit-aud-id").value;
             const roomNumber = document.getElementById("edit-aud-roomNumber").value.trim();
             const name = document.getElementById("edit-aud-name").value.trim();
+            const specialization = document.getElementById("edit-aud-specialization").value.trim();
+            const responsiblePerson = document.getElementById("edit-aud-responsiblePerson").value.trim();
 
             if (!roomNumber) {
                 alert("Будь ласка, введіть номер аудиторії.");
@@ -520,11 +580,18 @@
 
             try {
                 if (id.startsWith("new_aud_")) {
-                    await apiRequest("/auditory", "POST", { roomNumber, name });
+                    await apiRequest("/auditory", "POST", {
+                        roomNumber,
+                        name,
+                        specialization,
+                        responsiblePerson,
+                    });
                 } else {
                     await apiRequest(`/auditory/${encodeURIComponent(id)}`, "PATCH", {
                         roomNumber,
                         name,
+                        specialization,
+                        responsiblePerson,
                     });
                 }
                 window.closeAudModal();
