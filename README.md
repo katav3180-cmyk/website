@@ -1,110 +1,151 @@
-# KEFK — API системи бронювання комп'ютерних аудиторій
+# KEFK — REST API системи бронювання комп'ютерних аудиторій
 
-REST API та вебзастосунок для обліку комп'ютерних аудиторій, встановленого програмного забезпечення (ПЗ) та бронювання пар викладачами.
-
-> Рефакторинг під вимоги виробничої практики (NoSQL / MongoDB, шарова архітектура, JWT-автентифікація, валідація за схемою, OpenAPI/Swagger, автотести Postman, Docker & Production deploy).
+Професійний REST API та вебзастосунок для обліку комп'ютерних аудиторій, програмного забезпечення та бронювання пар на базі **Node.js + Express + MongoDB (Mongoose) + JWT + Zod + OpenAPI 3.0**.
 
 ---
 
-## 1. Ресурси та зв'язки (MongoDB)
+## Архітектура проєкту
 
-| Ресурс | Колекція | Основні поля | Зв'язки |
-| :--- | :--- | :--- | :--- |
-| **Users** | `users` | `fullName`, `email` (unique), `passwordHash` (приховано), `role` (`user` \| `admin`), `createdAt`, `updatedAt` | Власник `records` |
-| **Software** | `software` | `name`, `version` (unique пара `name+version`), `category`, `description`, `createdBy` | Використовується в `auditories.softwareIds` |
-| **Auditories** | `auditories` | `roomNumber` (unique), `name`, `specialization`, `responsiblePerson`, `capacity`, `softwareIds[]` | Посилається на `software`; використовується в `records.auditoryId` |
-| **Records** | `records` | `date` (`YYYY-MM-DD`), `pairNumber` (`1..4`), `auditoryId`, `userId`, `notes` (unique слот `date+pairNumber+auditoryId`) | Посилається на `auditories` і `users` (`userId` береться лише з JWT) |
-
----
-
-## 2. Ролі та правила доступу
-
-- **`user`** (створюється завжди при реєстрації `POST /api/auth/register`):
-  - перегляд і оновлення власного профілю (`/api/auth/me`);
-  - перегляд списків та деталей `software` і `auditories`;
-  - повний CRUD **лише над власними** записами `records` (спроба прочитати/змінити/видалити чужий запис → `403 Forbidden`);
-  - перегляд зайнятості слотів календаря (`GET /api/records/schedule`).
-- **`admin`** (створюється виключно через захищений seed-скрипт `npm run seed:admin`):
-  - усі права `user`;
-  - керування користувачами (`/api/users`);
-  - повний CRUD над `software`, `auditories` та будь-якими `records`.
-
----
-
-## 3. Таблиця маршрутів API
-
-Усі захищені маршрути вимагають заголовок `Authorization: Bearer <JWT>`.
-
-### Службові
-| Метод | Шлях | Доступ | Опис |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/health` | Публічний | Стан сервера та підключення до MongoDB |
-| `GET` | `/docs` | Публічний | Інтерактивна документація Swagger UI (OpenAPI 3.0) |
-| `GET` | `/docs/openapi.json` | Публічний | Специфікація OpenAPI у форматі JSON |
-
-### Автентифікація та користувачі
-| Метод | Шлях | Доступ | Опис |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/register` | Публічний | Реєстрація користувача (завжди роль `user`) → `201` |
-| `POST` | `/api/auth/login` | Публічний | Вхід (однакова помилка `401` для невірного email/пароля) → `200` |
-| `GET` | `/api/auth/me` | `user`, `admin` | Профіль поточного користувача |
-| `PATCH` | `/api/auth/me` | `user`, `admin` | Оновлення власного `fullName` |
-| `GET` | `/api/users` | `admin` | Список користувачів (пагінація, сортування, фільтри) |
-| `GET` | `/api/users/:id` | `admin` | Деталі користувача |
-| `PATCH` | `/api/users/:id` | `admin` | Зміна ролі / `fullName` користувача |
-| `DELETE` | `/api/users/:id` | `admin` | Видалення користувача (крім себе) → `204` |
-
-### Програмне забезпечення (`/api/software`)
-| Метод | Шлях | Доступ | Опис |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/software` | `user`, `admin` | Список ПЗ (`page`, `limit`, `sort`, `category`, `search`) |
-| `GET` | `/api/software/:id` | `user`, `admin` | Одне ПЗ за ID |
-| `POST` | `/api/software` | `admin` | Створити ПЗ → `201` |
-| `PUT` | `/api/software/:id` | `admin` | Повна заміна ПЗ → `200` |
-| `PATCH` | `/api/software/:id` | `admin` | Часткове оновлення ПЗ → `200` |
-| `DELETE` | `/api/software/:id` | `admin` | Видалити ПЗ (і прибрати з усіх аудиторій) → `204` |
-
-### Аудиторії (`/api/auditories`)
-| Метод | Шлях | Доступ | Опис |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/auditories` | `user`, `admin` | Список аудиторій (`page`, `limit`, `sort`, `roomNumber`, `softwareId`, `search`) |
-| `GET` | `/api/auditories/:id` | `user`, `admin` | Деталі аудиторії з переліком ПЗ |
-| `POST` | `/api/auditories` | `admin` | Створити аудиторію → `201` |
-| `PUT` | `/api/auditories/:id` | `admin` | Повна заміна аудиторії → `200` |
-| `PATCH` | `/api/auditories/:id` | `admin` | Часткове оновлення (включно з `softwareIds`) → `200` |
-| `DELETE` | `/api/auditories/:id` | `admin` | Видалити аудиторію (та пов'язані записи) → `204` |
-
-### Записи бронювання (`/api/records`)
-| Метод | Шлях | Доступ | Опис |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/records/schedule` | `user`, `admin` | Зайняті слоти календаря (`from`, `to`, `auditoryId`) |
-| `GET` | `/api/records` | `user` (свої), `admin` (усі) | Список бронювань (`page`, `limit`, `sort`, `date`, `auditoryId`, `pairNumber`, `userId`) |
-| `GET` | `/api/records/:id` | власник, `admin` | Деталі бронювання |
-| `POST` | `/api/records` | `user`, `admin` | Створити бронювання (`userId` лише з JWT; дубль слоту → `409`) → `201` |
-| `PUT` | `/api/records/:id` | власник, `admin` | Повна заміна бронювання → `200` |
-| `PATCH` | `/api/records/:id` | власник, `admin` | Часткове оновлення бронювання → `200` |
-| `DELETE` | `/api/records/:id` | власник, `admin` | Видалити бронювання → `204` |
+```text
+├── src/
+│   ├── config/          # Валідація .env (Zod) та підключення до MongoDB
+│   ├── errors/          # Клас прикладної помилки AppError
+│   ├── middlewares/     # JWT auth, authorize, validate, errorHandler, notFound, requestLogger
+│   ├── models/          # Mongoose-схеми: User, Software, Auditory, Record
+│   ├── repositories/    # Шар доступу до даних (єдиний шар із запитами до MongoDB)
+│   ├── services/        # Бізнес-логіка, хешування паролів, перевірка прав та власника
+│   ├── controllers/     # Тонкі HTTP-контролери (без запитів до БД)
+│   ├── validators/      # Схеми Zod (POST/PUT/PATCH body, params, query + білі списки sort)
+│   ├── routes/          # Маршрути Express (/api/auth, /api/users, /api/software, /api/auditories, /api/records)
+│   ├── docs/            # Специфікація OpenAPI 3.0.3 (Swagger UI на /docs)
+│   ├── scripts/         # Захищений seed-скрипт для створення адміністратора (seedAdmin.js)
+│   ├── app.js           # Конфігурація Express (helmet, cors, body limit, routes, Swagger)
+│   └── server.js        # Точка запуску, підключення БД та graceful shutdown
+├── public/              # Веб-клієнт (HTML/CSS/JS)
+├── postman/             # Колекція Postman (55 тестів) + середовища Local і Production
+├── .env.example         # Шаблон змінних середовища (без секретів)
+├── Dockerfile           # Production-образ на Node 20 Alpine
+└── docker-compose.yml   # Локальний запуск (MongoDB 7 + App)
+```
 
 ---
 
-## 4. Єдиний формат відповідей та статуси
+## Ресурси, ролі та формат відповідей
 
-- Одиночний об'єкт: `{ "data": { ... } }` (`200`, `201`)
-- Список із пагінацією: `{ "data": [ ... ], "meta": { "page": 1, "limit": 20, "total": 42, "totalPages": 3 } }` (`200`)
+### Пов'язані ресурси (MongoDB)
+- **Users** (`users`): `fullName`, `email` (unique), `passwordHash` (bcrypt, приховано), `role` (`user` | `admin`).
+- **Software** (`software`): `name`, `version` (unique пара), `category`, `description`, `createdBy` → `User`.
+- **Auditories** (`auditories`): `roomNumber` (unique), `name`, `specialization`, `responsiblePerson`, `capacity`, `softwareIds[]` → `Software`.
+- **Records** (`records`): `date` (`YYYY-MM-DD`), `pairNumber` (`1..4`), `auditoryId` → `Auditory`, `userId` → `User` (завжди з JWT), `notes`; унікальний індекс `(date, pairNumber, auditoryId)` виключає подвійне бронювання.
+
+### Ролі та права доступу
+- **`user`** (створюється завжди при `POST /api/auth/register`): перегляд `software`/`auditories`, повний CRUD **лише над власними** `records`, перегляд розкладу `/api/records/schedule`, редагування власного профілю `/api/auth/me`.
+- **`admin`** (створюється лише через `npm run seed:admin`): керування `/api/users`, повний CRUD над `software`, `auditories` та будь-якими `records`.
+
+### Єдиний формат відповідей та статуси
+- Успіх (об'єкт): `{ "data": { ... } }` (`200`, `201`)
+- Успіх (список із пагінацією): `{ "data": [ ... ], "meta": { "page": 1, "limit": 20, "total": 42, "totalPages": 3 } }` (`200`)
 - Видалення: порожнє тіло (`204 No Content`)
 - Помилка (без stack trace): `{ "error": { "message": "...", "details": [ ... ] } }` (`400`, `401`, `403`, `404`, `409`, `413`, `500`)
 
 ---
 
-## 5. План робіт (етапи)
+## Таблиця змінних середовища
 
-1. Аудит і контракт API (цей документ).
-2. Каркас застосунку та шари (`app.js`, `server.js`, `AppError`, `errorHandler`, `notFound`, обробка битого JSON).
-3. Конфігурація (`.env.example`, перевірка env при старті) та MongoDB/Mongoose моделі + Docker Compose з MongoDB.
-4. Валідація всіх вхідних даних (Zod) + пагінація, фільтри, дозволені поля сортування.
-5. Автентифікація (bcrypt + JWT), ролі (`user`/`admin`), контроль власника + повний CRUD усіх ресурсів.
-6. Безпека (`helmet`, `cors`, ліміт тіла `413`, безпечний журнал без секретів, `/health`, graceful shutdown).
-7. Документація OpenAPI 3.0 + Swagger UI на `/docs`.
-8. Колекція Postman з автотестами для `Local` і `Production`.
-9. Оновлення веб-клієнта (`public/*.html`) під новий API.
-10. Фінальна перевірка, інструкція розгортання на MongoDB Atlas + хостинг, фінальний `README.md`.
+Скопіюйте `.env.example` у `.env` та заповніть значення:
+
+| Змінна | Обов'язкова | За замовчуванням | Опис |
+| :--- | :---: | :--- | :--- |
+| `NODE_ENV` | Ні | `development` | Режим роботи (`development`, `production`, `test`) |
+| `PORT` | Ні | `3000` | Порт HTTP-сервера |
+| `MONGODB_URI` | **Так** | — | Рядок підключення до MongoDB (`mongodb://...` або `mongodb+srv://...`) |
+| `JWT_SECRET` | **Так** | — | Секрет підпису JWT (щонайменше 16 символів; для production — окремий 32+ символьний ключ) |
+| `JWT_EXPIRES_IN` | Ні | `24h` | Термін дії JWT-токена (наприклад, `12h`, `24h`, `7d`) |
+| `BCRYPT_ROUNDS` | Ні | `10` | Кількість раундів хешування bcrypt (`8..14`) |
+| `CORS_ORIGIN` | Ні | `http://localhost:3000` | Дозволені Origin через кому |
+| `BODY_LIMIT` | Ні | `100kb` | Максимальний розмір тіла запиту (перевищення → `413`) |
+| `ALLOWED_EMAIL_DOMAIN` | Ні | *(порожньо)* | Опціональне обмеження домену email при реєстрації (наприклад, `@kadet.ukr.education`) |
+| `SEED_ADMIN_NAME` | Для seed | `System Administrator` | ПІБ адміністратора для `npm run seed:admin` |
+| `SEED_ADMIN_EMAIL` | Для seed | — | Email адміністратора |
+| `SEED_ADMIN_PASSWORD` | Для seed | — | Пароль адміністратора (мін. 8 символів) |
+
+---
+
+## Локальний запуск
+
+### Варіант 1 — через Docker Compose (рекомендовано, MongoDB піднімається автоматично)
+```powershell
+# 1. Скопіюйте шаблон і задайте свої секрети (JWT_SECRET, SEED_ADMIN_*)
+Copy-Item .env.example .env
+
+# 2. Зберіть та запустіть MongoDB + застосунок
+docker compose up -d --build
+
+# 3. Створіть першого адміністратора всередині контейнера
+docker compose exec app npm run seed:admin
+
+# 4. Перевірте стан та документацію
+curl.exe http://localhost:3000/health
+```
+Після запуску доступні:
+- **Swagger UI (OpenAPI 3.0):** `http://localhost:3000/docs`
+- **Healthcheck:** `http://localhost:3000/health`
+- **Веб-інтерфейс:** `http://localhost:3000/`
+- **JWT Helper:** `http://localhost:3000/login.html`
+
+Зупинка: `docker compose down` (або `docker compose down -v`, щоб очистити локальну БД).
+
+### Варіант 2 — локально без Docker (Node.js 20+ та запущена MongoDB)
+```powershell
+npm install
+npm run seed:admin
+npm start
+```
+
+---
+
+## Тестування в Postman (Local і Production)
+
+У папці `postman/` знаходяться готові файли:
+- `postman/KEFK_API.postman_collection.json` — **55 автотестів у 6 групах**:
+  1. Службові запити (`/health`, `/docs/openapi.json`, `404`, битий JSON `400`, перевищення ліміту `413`);
+  2. Автентифікація (вхід адміна, реєстрація `user`, дубль `409`, однакова помилка `401`, `/me`);
+  3. Основні сценарії CRUD (`software`, `auditories`, `records`, пагінація, фільтри, сортування, конфлікти `409`);
+  4. Валідація (по 3+ некоректні запити на кожен ресурс → `400`);
+  5. Права доступу та власник (`401`, `403` на адмін-роути і чужі записи, `400` на самовидалення);
+  6. Автоматичне прибирання всіх створених тестових даних (`204` і перевірка `404`).
+- `postman/Local.postman_environment.json`
+- `postman/Production.postman_environment.json`
+
+### Як запустити:
+1. Імпортуйте колекцію та обидва середовища в Postman.
+2. Переконайтеся, що `adminEmail` і `adminPassword` у вибраному середовищі відповідають створеному через `npm run seed:admin` адміну.
+3. Відкрийте **Collection Runner** → оберіть середовище **KEFK — Local** (або **KEFK — Production**) → **Run**.
+4. Очікуваний результат: **`Failed: 0`**.
+
+---
+
+## Розгортання на Production (MongoDB Atlas + Render / Railway)
+
+1. **MongoDB Atlas:**
+   - Створіть окрему базу (наприклад `kefk_prod`) та окремого користувача БД із правами лише на цю базу (`readWrite` на `kefk_prod`).
+   - Додайте IP хостингу (або `0.0.0.0/0` для хмарних PaaS) у Network Access.
+2. **Хостинг (Render / Railway / Fly.io):**
+   - Підключіть репозиторій (гілку `practice` або після мерджу — `main`) із типом **Docker** (`Dockerfile` у корені).
+   - У панелі Environment Variables хостингу задайте:
+     - `NODE_ENV=production`
+     - `MONGODB_URI=<рядок Atlas для kefk_prod>`
+     - `JWT_SECRET=<новий криптографічно стійкий ключ 32+ символи, відмінний від локального>`
+     - `JWT_EXPIRES_IN=24h`
+     - `CORS_ORIGIN=https://<ваш-production-домен>`
+     - `BODY_LIMIT=100kb`
+3. **Створення першого адміністратора на Production:**
+   - Запустіть одноразово через Shell/Job у панелі хостингу (або локально з prod `MONGODB_URI` та `SEED_ADMIN_*`):
+     ```bash
+     npm run seed:admin
+     ```
+   - Після створення адміна приберіть `SEED_ADMIN_PASSWORD` зі змінних середовища хостингу.
+4. **Посилання на Production:**
+   - **API / Web:** `https://<ваш-домен>` *(оновіть після деплою)*
+   - **Swagger UI:** `https://<ваш-домен>/docs`
+   - **Healthcheck:** `https://<ваш-домен>/health`
