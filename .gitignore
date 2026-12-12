@@ -4,6 +4,7 @@ node_modules/
 # Секрети та конфігурація
 .env
 .env.*
+!.env.example
 serviceAccountKey*.json*
 
 # Архіви та локальні дані
